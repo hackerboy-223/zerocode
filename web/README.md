@@ -1,6 +1,6 @@
 # ZeroCode Web
 
-Interface web responsive, mobile-first, connectée au même service ZeroCode Cloud que Desktop et TUI.
+Interface web responsive, mobile-first, connectée au service distant utilisé par Desktop et TUI.
 
 ## Développement
 
@@ -23,9 +23,9 @@ Le résultat statique est généré dans `web/dist` et peut être déployé grat
 
 - Connexion et création de compte via `/v1/auth/login` et `/v1/auth/register`.
 - Renouvellement de session via `/v1/auth/refresh`.
-- Chat Cloud en streaming via `/v1/chat/completions`.
+- Chat en streaming via `/v1/chat/completions`.
 - Historique local au navigateur.
 - Session conservée uniquement dans `sessionStorage` (effacée à la fermeture de l'onglet).
 - Interface mobile-first avec navigation latérale et thème sombre aligné sur Desktop.
 
-Le navigateur ne peut pas accéder aux fichiers locaux, au terminal, aux processus ou aux outils de workspace du Desktop. Ces fonctions nécessitent un agent d'exécution distant dédié et ne sont pas simulées ici. Le serveur Cloud doit autoriser l'origine du déploiement via CORS pour les appels navigateur.
+Le navigateur ne peut pas accéder aux fichiers locaux, au terminal, aux processus ou aux outils de workspace du Desktop. Ces fonctions nécessitent un agent d'exécution distant dédié et ne sont pas simulées ici. Le service distant doit autoriser l'origine du déploiement via CORS pour les appels navigateur.
