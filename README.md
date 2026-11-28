@@ -185,6 +185,23 @@ zerocode -c
 
 `--yolo` autorise les actions ordinaires sans confirmation. Il ne contourne pas les confirmations dédiées à `sudo` ni aux serveurs MCP non fiables. À utiliser uniquement dans un dépôt de confiance.
 
+
+## Interface Web (mobile-first)
+
+Une interface Web ZeroCode est disponible dans `web/`, avec connexion ZeroCode Cloud, assistant en streaming et historique local au navigateur. Elle reprend le thème sombre et les accents bleus de Desktop, avec une navigation conçue pour mobile.
+
+Développement local :
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Build de production : `cd web && npm install && npm run build` (sortie `web/dist`). Pour le déploiement Vercel, sélectionne `web` comme Root Directory et `dist` comme Output Directory. Le domaine de déploiement doit être autorisé par le CORS de ZeroCode Cloud.
+
+La version Web actuelle gère le chat Cloud ; l'accès au terminal, aux fichiers locaux et à l'exécution d'agents sur la machine reste propre à Desktop/TUI.
+
 ## Interface TUI
 
 L'interface par défaut s'appuie sur [Textual](https://textual.textualize.io/). Elle est pensée pour garder le contexte visible sans bloquer le terminal.
