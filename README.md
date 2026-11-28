@@ -188,7 +188,7 @@ zerocode -c
 
 ## Interface Web (mobile-first)
 
-Une interface Web ZeroCode est disponible dans `web/`, avec connexion ZeroCode Cloud, assistant en streaming et historique local au navigateur. Elle reprend le thème sombre et les accents bleus de Desktop, avec une navigation conçue pour mobile.
+Une interface Web ZeroCode est disponible dans `web/`, avec connexion à votre compte, assistant en streaming et historique local au navigateur. Elle reprend le thème sombre et les accents bleus de Desktop, avec une navigation conçue pour mobile.
 
 Développement local :
 
@@ -198,9 +198,9 @@ npm install
 npm run dev
 ```
 
-Build de production : `cd web && npm install && npm run build` (sortie `web/dist`). Pour le déploiement Vercel, sélectionne `web` comme Root Directory et `dist` comme Output Directory. Le domaine de déploiement doit être autorisé par le CORS de ZeroCode Cloud.
+Build de production : `cd web && npm install && npm run build` (sortie `web/dist`). Pour le déploiement Vercel, sélectionne `web` comme Root Directory et `dist` comme Output Directory. Le domaine de déploiement doit être autorisé par la configuration CORS du service.
 
-La version Web actuelle gère le chat Cloud ; l'accès au terminal, aux fichiers locaux et à l'exécution d'agents sur la machine reste propre à Desktop/TUI.
+La version Web actuelle gère le chat distant ; l'accès au terminal, aux fichiers locaux et à l'exécution d'agents sur la machine reste propre à Desktop/TUI.
 
 ## Interface TUI
 
