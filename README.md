@@ -84,11 +84,18 @@ irm https://raw.githubusercontent.com/hackerboy-223/zerocode/main/install.ps1 | 
 .\install.ps1 -Source -Mode both
 ```
 
-### Installation manuelle du moteur
+### Bootstrap Python et réseau
+
+Sur Linux, l'installateur vérifie automatiquement le support `venv` et `ensurepip` correspondant à la version de Python détectée. Sur Debian/Ubuntu, il privilégie le paquet système `pipx` lorsqu'il est disponible ; sinon, il crée un environnement isolé dans `~/.local/share/zerocode/bootstrap/pipx`.
+
+Le bootstrap répare un environnement incomplet laissé par une installation interrompue, initialise `pip` avec `ensurepip` si nécessaire et applique des délais d'attente ainsi que plusieurs tentatives en cas de coupure réseau. Il ne lance pas `sudo pip` et ne modifie pas les paquets Python système avec pip.
+
+En cas d'échec réseau persistant, relance simplement la même commande d'installation après avoir rétabli la connexion : l'installateur reprend le bootstrap sans demander de nettoyage manuel.
+
+Pour une installation manuelle du moteur, privilégie le gestionnaire de paquets de ta distribution pour installer `pipx` (par exemple `sudo apt install pipx` sur Ubuntu), puis :
 
 ```bash
-python -m pip install --user pipx
-python -m pipx ensurepath
+pipx ensurepath
 pipx install git+https://github.com/hackerboy-223/zerocode.git
 ```
 
