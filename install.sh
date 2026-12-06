@@ -287,6 +287,54 @@ install_git() {
   esac
 }
 
+pip_install_with_retry() {
+  local python_bin="$1"
+  shift
+  local attempt=1
+  local max_attempts=4
+  local delay=3
+
+  while (( attempt <= max_attempts )); do
+    if PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=10 "$python_bin" -m pip install --retries 10 --timeout 120 "$@"; then
+      return 0
+    fi
+    if (( attempt == max_attempts )); then
+      return 1
+    fi
+    warn "Téléchargement interrompu (tentative $attempt/$max_attempts). Nouvelle tentative dans ${delay}s…"
+    sleep "$delay"
+    delay=$((delay * 2))
+    attempt=$((attempt + 1))
+  done
+}
+
+prepare_python_venv() {
+  local python_minor
+  python_minor="$("$PYTHON_BIN" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+
+  if "$PYTHON_BIN" -c 'import ensurepip' >/dev/null 2>&1 && "$PYTHON_BIN" -m venv --help >/dev/null 2>&1; then
+    return 0
+  fi
+
+  [[ "$PLATFORM" == "linux" ]] || die "Le module venv/ensurepip manque pour $PYTHON_BIN. Réinstalle Python avec le support venv puis relance."
+
+  if command -v apt-get >/dev/null 2>&1; then
+    info "Installation du support venv pour Python $python_minor…"
+    as_root apt-get update
+    if ! as_root apt-get install -y "python$python_minor-venv" python3-venv; then
+      warn "Le paquet venv spécifique à Python $python_minor est indisponible ; tentative avec python3-venv."
+      as_root apt-get install -y python3-venv
+    fi
+  elif command -v dnf >/dev/null 2>&1; then
+    as_root dnf install -y python3-pip
+  elif command -v pacman >/dev/null 2>&1; then
+    as_root pacman -Sy --needed --noconfirm python-pip
+  fi
+
+  "$PYTHON_BIN" -c 'import ensurepip' >/dev/null 2>&1 || die "ensurepip reste indisponible pour Python $python_minor. Installe le paquet venv correspondant à cette version."
+  "$PYTHON_BIN" -m venv --help >/dev/null 2>&1 || die "Le module venv reste indisponible pour Python $python_minor."
+}
+
 setup_pipx() {
   if command -v pipx >/dev/null 2>&1; then
     PIPX_KIND="binary"
@@ -294,24 +342,50 @@ setup_pipx() {
   elif "$PYTHON_BIN" -m pipx --version >/dev/null 2>&1; then
     PIPX_KIND="module"
   else
-    info "Préparation d'un environnement isolé pour pipx…"
-    BOOTSTRAP="$HOME/.local/share/zerocode/bootstrap/pipx"
-    mkdir -p "$(dirname "$BOOTSTRAP")"
-    if ! "$PYTHON_BIN" -m venv "$BOOTSTRAP" 2>/dev/null; then
-      if command -v apt-get >/dev/null 2>&1; then
-        as_root apt-get update
-        as_root apt-get install -y python3-venv
-        "$PYTHON_BIN" -m venv "$BOOTSTRAP"
-      else
-        die "Le module venv de Python est absent. Installe le paquet venv de ta distribution puis relance."
+    # Debian/Ubuntu packages avoid bootstrapping pipx through a fragile PyPI download.
+    if [[ "$PLATFORM" == "linux" ]] && command -v apt-get >/dev/null 2>&1; then
+      info "Recherche de pipx dans les dépôts système…"
+      as_root apt-get update
+      if as_root apt-get install -y pipx; then
+        hash -r
       fi
     fi
-    "$BOOTSTRAP/bin/python" -m pip install --upgrade pip pipx
-    PIPX_KIND="binary"
-    PIPX_BIN="$BOOTSTRAP/bin/pipx"
+
+    if command -v pipx >/dev/null 2>&1; then
+      PIPX_KIND="binary"
+      PIPX_BIN="$(command -v pipx)"
+    else
+      info "Préparation d'un environnement isolé pour pipx…"
+      prepare_python_venv
+      BOOTSTRAP="$HOME/.local/share/zerocode/bootstrap/pipx"
+      mkdir -p "$(dirname "$BOOTSTRAP")"
+
+      # Rebuild an incomplete environment left by a previous interrupted install.
+      if [[ ! -x "$BOOTSTRAP/bin/python" ]] || ! "$BOOTSTRAP/bin/python" -m pip --version >/dev/null 2>&1; then
+        rm -rf -- "$BOOTSTRAP"
+        "$PYTHON_BIN" -m venv "$BOOTSTRAP" || die "Impossible de créer l'environnement isolé pipx avec $PYTHON_BIN."
+      fi
+
+      if ! "$BOOTSTRAP/bin/python" -m pip --version >/dev/null 2>&1; then
+        "$BOOTSTRAP/bin/python" -m ensurepip --upgrade || die "Impossible d'initialiser pip dans l'environnement pipx."
+      fi
+
+      if ! pip_install_with_retry "$BOOTSTRAP/bin/python" pipx; then
+        die "Installation de pipx impossible après plusieurs tentatives. Vérifie la connexion Internet puis relance : l'environnement incomplet sera réparé automatiquement."
+      fi
+
+      PIPX_KIND="binary"
+      PIPX_BIN="$BOOTSTRAP/bin/pipx"
+      [[ -x "$PIPX_BIN" ]] || die "pipx n'a pas été créé correctement dans l'environnement isolé."
+    fi
   fi
+
   export PATH="$HOME/.local/bin:$PATH"
+  export PIP_DEFAULT_TIMEOUT=120
+  export PIP_RETRIES=10
+  pipx_run --version >/dev/null 2>&1 || die "pipx est présent mais ne peut pas être exécuté."
   pipx_run ensurepath >/dev/null 2>&1 || true
+  success "pipx prêt."
 }
 
 pipx_run() {
