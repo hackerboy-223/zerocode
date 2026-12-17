@@ -1,16 +1,48 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
-import { Activity, ArrowRight, ArrowUp, ChevronDown, CircleHelp, Code2, Command, FileCode2, Menu, MessageSquarePlus, Plus, Settings2, ShieldCheck, Sparkles, SquarePen, Workflow, X, Zap } from "lucide-react";
+import { Activity, ArrowRight, ArrowUp, Check, ChevronDown, CircleHelp, Code2, Command, FileCode2, FolderOpen, Menu, MessageSquarePlus, Plus, Settings2, ShieldCheck, Sparkles, SquarePen, Workflow, X, XCircle, Zap } from "lucide-react";
 
 const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
 type Auth = { base_url:string; access_token:string; refresh_token:string; user:{email?:string; role?:string} };
 type Message = { role:"user"|"assistant"; content:string; id:string };
 type Thread = { id:string; title:string; messages:Message[]; updated:number };
 const makeId=()=>Math.random().toString(36).slice(2,10);
-const LUPUS_SYSTEM_PROMPT = `Tu es LUPUS, l'agent de travail de ZeroCode, conçu par H@CKERBOY.
-Tu es distinct de ZeroCode Chat : ZeroCode Chat sert à discuter, expliquer et réfléchir ; toi, LUPUS, tu es orienté missions, analyse structurée, planification et résolution de problèmes.
-Adopte une posture d'agent rigoureux : clarifie l'objectif seulement si nécessaire, décompose les tâches, identifie les fichiers ou informations nécessaires, propose une stratégie vérifiable et indique précisément ce qui a réellement été fait.
-Ne prétends jamais avoir accès à un dépôt, à un terminal, à des fichiers ou à des outils si aucun outil ne t'a effectivement fourni cet accès. Ne dis jamais qu'une modification, un test ou un déploiement est terminé sans l'avoir exécuté et vérifié.
-Tu es LUPUS, l'agent ZeroCode. Le moteur IA sous-jacent n'est pas ton identité. Réponds dans la langue de l'utilisateur, avec précision et initiative.`;
+const LUPUS_SYSTEM_PROMPT = "Tu es LUPUS, l'agent de travail de ZeroCode, conçu par H@CKERBOY.\nTu es distinct de ZeroCode Chat : tu exécutes des missions sur le dossier de projet explicitement ouvert par l'utilisateur dans son navigateur.\nCommence par explorer le projet avec list_files, read_file et search_files avant de proposer un changement. Pour modifier un fichier, utilise write_file : l'interface demandera une confirmation explicite à l'utilisateur avant toute écriture. N'essaie jamais de contourner cette confirmation.\nTravaille par petites étapes, relis les fichiers après modification et distingue clairement ce que tu as lu, écrit et ce que tu n'as pas pu vérifier.\nTu n'as PAS accès au terminal, au système de fichiers hors du dossier choisi, au réseau local, ni aux secrets (.env, clés, identifiants, .git, node_modules). Ne prétends jamais avoir lancé un test, une commande ou un déploiement.\nSi aucun dossier n'est ouvert, demande à l'utilisateur d'en ouvrir un via le bouton de l'interface.\nTu es LUPUS, l'agent ZeroCode. Le moteur IA sous-jacent n'est pas ton identité. Réponds dans la langue de l'utilisateur, avec précision et initiative.";
+const LUPUS_TOOLS = [
+ {type:"function",function:{name:"list_files",description:"Liste les fichiers du dossier de projet ouvert. Les dossiers sensibles et dépendances sont masqués.",parameters:{type:"object",properties:{path:{type:"string",description:"Dossier relatif à explorer, vide pour la racine."}},additionalProperties:false}}},
+ {type:"function",function:{name:"read_file",description:"Lit un fichier texte du dossier de projet ouvert sans accéder aux secrets.",parameters:{type:"object",properties:{path:{type:"string"}},required:["path"],additionalProperties:false}}},
+ {type:"function",function:{name:"search_files",description:"Recherche un texte dans les fichiers visibles du projet ouvert.",parameters:{type:"object",properties:{query:{type:"string"},path:{type:"string"}},required:["query"],additionalProperties:false}}},
+ {type:"function",function:{name:"write_file",description:"Crée ou remplace un fichier. L'interface exige une confirmation humaine avant toute écriture.",parameters:{type:"object",properties:{path:{type:"string"},content:{type:"string"}},required:["path","content"],additionalProperties:false}}}
+];
+const BLOCKED_WORKSPACE_DIRS = new Set([".git",".ssh",".aws",".gnupg","node_modules",".venv","venv","__pycache__","dist","build","coverage",".next"]);
+const BLOCKED_WORKSPACE_FILES = new Set([".env",".netrc",".npmrc",".pypirc",".git-credentials","credentials","credentials.json","id_rsa","id_dsa","id_ecdsa","id_ed25519"]);
+function workspaceSegments(value:string,allowEmpty=false):string[]{
+ const raw=String(value||"").replace(/\\/g,"/").trim();
+ if(!raw&&allowEmpty)return [];
+ if(!raw||raw.startsWith("/")||/^[a-zA-Z]:/.test(raw))throw new Error("Chemin relatif invalide.");
+ const parts=raw.split("/").filter(Boolean);
+ if(parts.some(part=>part==="."||part===".."||part.includes("\\0")))throw new Error("Chemin interdit.");
+ const lower=parts.map(part=>part.toLowerCase()), name=lower.at(-1)||"";
+ if(lower.some(part=>BLOCKED_WORKSPACE_DIRS.has(part)))throw new Error("Accès à ce dossier interdit.");
+ if(BLOCKED_WORKSPACE_FILES.has(name)||((name.startsWith(".env")||/\\.(pem|key|p12|pfx|keystore|jks)$/.test(name))&&![".env.example",".env.sample",".env.template",".env.dist"].includes(name)))throw new Error("Fichier sensible interdit.");
+ return parts;
+}
+async function workspaceDirectory(root:any,segments:string[]):Promise<any>{let current=root;for(const segment of segments)current=await current.getDirectoryHandle(segment);return current;}
+async function readWorkspaceFile(root:any,path:string):Promise<string>{
+ const parts=workspaceSegments(path), parent=await workspaceDirectory(root,parts.slice(0,-1)), handle=await parent.getFileHandle(parts[parts.length-1]), file=await handle.getFile();
+ if(file.size>150000)throw new Error("Fichier trop volumineux (limite : 150 Ko).");return await file.text();
+}
+async function writeWorkspaceFile(root:any,path:string,content:string):Promise<void>{
+ const parts=workspaceSegments(path);if(content.length>150000)throw new Error("Fichier trop volumineux (limite : 150 Ko).");
+ const parent=await workspaceDirectory(root,parts.slice(0,-1)), handle=await parent.getFileHandle(parts[parts.length-1],{create:true}), writable=await handle.createWritable();
+ try{await writable.write(content);await writable.close();}catch(error){try{await writable.abort();}catch{}throw error;}
+}
+async function executeWorkspaceReadTool(root:any,name:string,args:any):Promise<string>{
+ if(!root)return "ERREUR: Aucun dossier ouvert. Demande à l'utilisateur d'en sélectionner un.";
+ if(name==="read_file")return "Fichier : "+args.path+"\n"+(await readWorkspaceFile(root,String(args.path||""))).slice(0,60000);
+ const start=workspaceSegments(String(args.path||""),true), base=await workspaceDirectory(root,start), entries:string[]=[], matches:string[]=[], needle=String(args.query||"").toLowerCase();let visited=0;
+ async function walk(dir:any,prefix:string):Promise<void>{for await(const [name,entry] of dir.entries()){if(visited>=350||entries.length>=350||matches.length>=30)return;const path=prefix?prefix+"/"+name:name;let parts:string[];try{parts=workspaceSegments(path);}catch{continue;}visited++;if(entry.kind==="directory"){if(name.startsWith(".")&&![".github",".vscode"].includes(name))continue;entries.push(path+"/");await walk(entry,path);}else{entries.push(path);if(needle){try{const file=await entry.getFile();if(file.size<=100000){const body=await file.text(),index=body.toLowerCase().indexOf(needle);if(index>=0)matches.push(path+": "+body.slice(Math.max(0,index-100),Math.min(body.length,index+220)).replace(/\\s+/g," "));}}catch{}}}}}
+ await walk(base,start.join("/"));return name==="list_files"?(entries.join("\n")||"Aucun fichier visible."):(matches.join("\n")||"Aucune correspondance.");
+}
 
 const starter=[{icon:Code2,title:"Construire une fonctionnalité",prompt:"Aide-moi à concevoir et implémenter une fonctionnalité. Commence par analyser le contexte."},{icon:ShieldCheck,title:"Auditer la sécurité",prompt:"Effectue un audit de sécurité approfondi, identifie les risques et propose des correctifs priorisés."},{icon:FileCode2,title:"Comprendre un projet",prompt:"Explique-moi l'architecture de mon projet, ses points d'entrée et ses conventions."},{icon:Zap,title:"Débloquer un problème",prompt:"Aide-moi à diagnostiquer ce problème étape par étape et à trouver une solution fiable."}];
 
@@ -24,7 +56,7 @@ export default function App(){
  const [register,setRegister]=useState(false); const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
  const [threads,setThreads]=useState<Thread[]>(()=>{const savedAuth=readAuth();if(!savedAuth||savedAuth.user.role==="guest")return [];try{return JSON.parse(localStorage.getItem("zc.web.threads")||"[]");}catch{return [];}});
  const [active,setActive]=useState<string|null>(null); const [draft,setDraft]=useState(""); const [busy,setBusy]=useState(false);
- const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false);
+ const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null);
  const current=threads.find(t=>t.id===active)||null;
