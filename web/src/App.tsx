@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
-import { Activity, ArrowRight, ArrowUp, BookOpen, Bot, Check, ChevronDown, CircleHelp, Code2, Command, FileText, FolderOpen, Lightbulb, Menu, MessageSquare, MessageSquarePlus, Plus, Search, Settings2, ShieldCheck, SquarePen, X, XCircle } from "lucide-react";
+import { Activity, ArrowRight, ArrowUp, BookOpen, Bot, Check, ChevronDown, CircleHelp, Code2, Command, FileText, FolderOpen, Lightbulb, Menu, MessageSquarePlus, Plus, Search, Settings2, ShieldCheck, SquarePen, X, XCircle } from "lucide-react";
 
 const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
 type Auth = { base_url:string; access_token:string; refresh_token:string; user:{email?:string; role?:string} };
