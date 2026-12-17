@@ -29,7 +29,7 @@ def test_prompt_encourages_end_to_end_verified_work(tmp_path):
 def test_prompt_does_not_require_project_instructions(tmp_path):
     prompt = build_system_prompt(tmp_path, "")
 
-    assert "Tu es zerocode" in prompt
+    assert "Tu es ZeroCode" in prompt
     assert "<project-instructions>" not in prompt
 
 
