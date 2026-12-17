@@ -21,6 +21,7 @@ export default function App(){
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null);
  const current=threads.find(t=>t.id===active)||null;
+ const isGuest=auth?.user.role==="guest";
  useEffect(()=>{if(auth&&auth.user.role!=="guest")localStorage.setItem("zc.web.threads",JSON.stringify(threads));},[threads,auth]);
  useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth"});},[current?.messages,busy]);
  useEffect(()=>{if(notice){const id=setTimeout(()=>setNotice(""),3600);return()=>clearTimeout(id);}},[notice]);
