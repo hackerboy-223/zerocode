@@ -120,7 +120,9 @@ def audit(
     )
 
 
-def issue_login_tokens(\n    db: Session, user: User, device_name: str, refresh_ttl: timedelta | None = None\n) -> dict[str, Any]:
+def issue_login_tokens(
+    db: Session, user: User, device_name: str, refresh_ttl: timedelta | None = None
+) -> dict[str, Any]:
     locked_user = db.scalar(select(User).where(User.id == user.id).with_for_update())
     if not locked_user or not locked_user.is_active:
         raise HTTPException(status_code=401, detail="Account unavailable")
