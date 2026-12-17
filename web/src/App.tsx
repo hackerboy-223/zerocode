@@ -12,7 +12,8 @@ function readAuth():Auth|null { try { const raw=sessionStorage.getItem("zc.web.a
 function apiError(data:any){return String(data?.detail?.message||data?.detail||data?.error||data?.message||"Une erreur est survenue.");}
 
 export default function App(){
- const [auth,setAuth]=useState<Auth|null>(readAuth);\n const [guestBusy,setGuestBusy]=useState(false);
+ const [auth,setAuth]=useState<Auth|null>(readAuth);
+ const [guestBusy,setGuestBusy]=useState(false);
  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
  const [register,setRegister]=useState(false); const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
  const [threads,setThreads]=useState<Thread[]>(()=>{const savedAuth=readAuth();if(!savedAuth||savedAuth.user.role==="guest")return [];try{return JSON.parse(localStorage.getItem("zc.web.threads")||"[]");}catch{return [];}});
@@ -20,7 +21,7 @@ export default function App(){
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null);
  const current=threads.find(t=>t.id===active)||null;
- useEffect(()=>{localStorage.setItem("zc.web.threads",JSON.stringify(threads));},[threads]);
+ useEffect(()=>{if(auth&&auth.user.role!=="guest")localStorage.setItem("zc.web.threads",JSON.stringify(threads));},[threads,auth]);
  useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth"});},[current?.messages,busy]);
  useEffect(()=>{if(notice){const id=setTimeout(()=>setNotice(""),3600);return()=>clearTimeout(id);}},[notice]);
 
