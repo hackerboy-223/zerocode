@@ -65,7 +65,7 @@ export default function App(){
   setDraft("");setBusy(true);
   try{
    let session=auth;
-   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream","X-Client":"zerocode-web"},body:JSON.stringify({model:"auto",messages:history.map(m=>({role:m.role,content:m.content})),stream:true,stream_options:{include_usage:true}})});
+   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:history.map(m=>({role:m.role,content:m.content})),stream:true,stream_options:{include_usage:true}})});
    let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
    if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(apiError(d));}
    if(!response.body)throw new Error("Le flux de réponse n'est pas disponible.");
