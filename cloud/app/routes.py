@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import joinedload
 
 from .config import get_settings
@@ -33,7 +33,7 @@ from .schemas import (
     RoutingPolicyIn,
     UserStatusPatch,
 )
-from .security import encrypt_secret, hash_password, hash_refresh_token
+from .security import DUMMY_PASSWORD_HASH, encrypt_secret, hash_password, hash_refresh_token
 from .services import (
     audit,
     authenticate_user,
@@ -59,6 +59,35 @@ def live() -> dict:
 def ready(db: DbSession) -> dict:
     db.execute(select(1))
     return {"status": "ready", "database": "connected"}
+
+
+@router.post("/auth/guest", tags=["authentication"])
+def create_guest_session(db: DbSession) -> dict:
+    """Issue a short-lived, non-persistent browser guest session."""
+    now = datetime.now(UTC)
+    # Prune abandoned guest identities. Chat content is never stored by this API.
+    db.execute(
+        delete(User).where(
+            User.role == "guest",
+            User.created_at < now - timedelta(days=2),
+        )
+    )
+    guest = User(
+        email=f"guest-{uuid4().hex}@guest.zerocode.invalid",
+        password_hash=DUMMY_PASSWORD_HASH,
+        role="guest",
+        is_active=True,
+    )
+    db.add(guest)
+    db.flush()
+    tokens = issue_login_tokens(db, guest, "ZeroCode Web · Guest")
+    device = db.scalar(
+        select(Device).where(Device.user_id == guest.id).order_by(Device.created_at.desc())
+    )
+    if device:
+        device.refresh_expires_at = now + timedelta(hours=24)
+        db.commit()
+    return tokens
 
 
 @router.post("/auth/register", status_code=201, tags=["authentication"])
