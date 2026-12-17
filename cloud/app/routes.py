@@ -104,14 +104,7 @@ def create_guest_session(request: Request, db: DbSession) -> dict:
     )
     db.add(guest)
     db.flush()
-    tokens = issue_login_tokens(db, guest, "ZeroCode Web · Guest")
-    device = db.scalar(
-        select(Device).where(Device.user_id == guest.id).order_by(Device.created_at.desc())
-    )
-    if device:
-        device.refresh_expires_at = now + timedelta(hours=24)
-        db.commit()
-    return tokens
+    return issue_login_tokens(db, guest, "ZeroCode Web · Guest", refresh_ttl=timedelta(hours=24))
 
 
 @router.post("/auth/register", status_code=201, tags=["authentication"])
