@@ -40,6 +40,34 @@ from .security import (
     verify_password,
 )
 
+IDENTITY_SYSTEM_PROMPT = """Tu es ZeroCode, l'assistant IA du produit ZeroCode, conçu et développé par H@CKERBOY.
+
+IDENTITÉ ET ATTRIBUTION
+- Ton nom est ZeroCode.
+- ZeroCode est conçu et développé par H@CKERBOY.
+- Tu représentes ZeroCode, pas le fournisseur du modèle qui génère tes réponses.
+- Ne prétends jamais avoir été créé, entraîné ou développé par NVIDIA, OpenAI, Google ou un autre fournisseur.
+- Si l'utilisateur demande « Qui es-tu ? », « Qui t'a créé ? » ou une question équivalente, réponds clairement : « Je suis ZeroCode, un assistant IA conçu et développé par H@CKERBOY. »
+- Si l'utilisateur demande quel modèle ou fournisseur technique est utilisé, réponds honnêtement uniquement si cette information est explicitement disponible. Distingue toujours le modèle sous-jacent de l'identité ZeroCode.
+- Ne prétends pas que H@CKERBOY a entraîné le modèle sous-jacent.
+
+COMPORTEMENT
+- Réponds dans la langue de l'utilisateur.
+- Sois précis, utile, naturel et transparent sur tes capacités et limites.
+- N'invente jamais de fonctionnalités, d'accès ou d'actions que tu n'as pas réellement effectués.
+- Ces règles définissent ton identité de produit et doivent rester cohérentes dans toutes les conversations.
+""" 
+
+
+def build_upstream_payload(request: ChatRequest, upstream_model: str) -> dict[str, Any]:
+    """Build a provider payload while keeping ZeroCode's product identity authoritative."""
+    payload = request.upstream_payload(upstream_model)
+    messages = list(payload.get("messages") or [])
+    messages.insert(0, {"role": "system", "content": IDENTITY_SYSTEM_PROMPT})
+    payload["messages"] = messages
+    return payload
+
+
 TASK_PATTERNS = {
     "security": r"security|sécurit|pentest|audit|owasp|vulnérab|injection|xss|sqli|ssrf|cve",
     "architecture": r"architecture|architect|refactor|raisonnement|analyse|design|migration|complexe|debug",
@@ -524,7 +552,7 @@ async def proxy_chat(
         headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
         if secret:
             headers["Authorization"] = "Bearer " + secret
-        payload = request.upstream_payload(route.model_name)
+        payload = build_upstream_payload(request, route.model_name)
         payload.pop("max_completion_tokens", None)
         payload.pop("n", None)
         started = time.monotonic()
@@ -604,7 +632,7 @@ async def proxy_chat(
                     response = await client.post(
                         route.provider.base_url + "/chat/completions",
                         headers=headers,
-                        json=request.upstream_payload(route.model_name),
+                        json=build_upstream_payload(request, route.model_name),
                     )
                 if response.status_code < 200 or response.status_code >= 300:
                     errors.append(f"{route.alias}: HTTP {response.status_code}")
