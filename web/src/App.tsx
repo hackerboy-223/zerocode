@@ -141,4 +141,3 @@ export default function App(){
   {notice&&<div className="toast">{notice}</div>}
  </div>;
 }
-}
