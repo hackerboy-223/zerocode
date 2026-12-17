@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
-import { Activity, ArrowRight, ArrowUp, ChevronDown, CircleHelp, Code2, Command, FileCode2, Folder, Menu, MessageSquarePlus, MoreHorizontal, Plus, Send, Settings2, ShieldCheck, Sparkles, SquarePen, Workflow, X, Zap } from "lucide-react";
+import { Activity, ArrowRight, ArrowUp, ChevronDown, CircleHelp, Code2, Command, FileCode2, Menu, MessageSquarePlus, Plus, Settings2, ShieldCheck, Sparkles, SquarePen, Workflow, X, Zap } from "lucide-react";
 
 const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
 type Auth = { base_url:string; access_token:string; refresh_token:string; user:{email?:string; role?:string} };
