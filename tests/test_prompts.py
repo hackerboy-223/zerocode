@@ -31,3 +31,11 @@ def test_prompt_does_not_require_project_instructions(tmp_path):
 
     assert "Tu es zerocode" in prompt
     assert "<project-instructions>" not in prompt
+
+
+def test_prompt_uses_zero_code_product_identity_and_tutoiement(tmp_path):
+    prompt = build_system_prompt(tmp_path, "")
+
+    assert "assistant et agent logiciel conçu et développé par H@CKERBOY" in prompt
+    assert "jamais celle du fournisseur du modèle IA sous-jacent" in prompt
+    assert "tutoie-le toujours en français" in prompt
