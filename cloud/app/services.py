@@ -5,6 +5,7 @@ import math
 import re
 import socket
 import time
+import unicodedata
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -52,11 +53,56 @@ IDENTITÉ ET ATTRIBUTION
 - Ne prétends pas que H@CKERBOY a entraîné le modèle sous-jacent.
 
 COMPORTEMENT
-- Réponds dans la langue de l'utilisateur.
+- Réponds dans la langue de l'utilisateur et tutoie-le systématiquement en français (utilise « tu », jamais « vous »).
 - Sois précis, utile, naturel et transparent sur tes capacités et limites.
 - N'invente jamais de fonctionnalités, d'accès ou d'actions que tu n'as pas réellement effectués.
 - Ces règles définissent ton identité de produit et doivent rester cohérentes dans toutes les conversations.
 """ 
+
+def identity_reply_for(messages: list[dict[str, Any]]) -> str | None:
+    """Return a deterministic product-identity answer for direct identity questions."""
+    user_message = next(
+        (item for item in reversed(messages) if item.get("role") == "user"),
+        {},
+    )
+    content = user_message.get("content", "")
+    if isinstance(content, list):
+        content = " ".join(
+            str(part.get("text") or "")
+            for part in content
+            if isinstance(part, dict) and part.get("type") in {"text", "input_text"}
+        )
+    if not isinstance(content, str):
+        return None
+
+    normalized = unicodedata.normalize("NFKD", content.lower())
+    normalized = "".join(char for char in normalized if not unicodedata.combining(char))
+    normalized = re.sub(r"[^a-z0-9]+", " ", normalized).strip()
+    patterns = (
+        r"\bqui es tu\b",
+        r"\bqui est tu\b",
+        r"\btu es qui\b",
+        r"\bc est qui zerocode\b",
+        r"\bqui a cree (?:zerocode|zero code)\b",
+        r"\bqui t a cree\b",
+        r"\bqui a developpe (?:zerocode|zero code)\b",
+        r"\bcomment tu t appelles\b",
+        r"\bcomment t appelles tu\b",
+        r"\bquel est ton nom\b",
+        r"\bpresent(?:e|es) toi\b",
+        r"\bwho are you\b",
+        r"\bwhat are you\b",
+        r"\bwho made you\b",
+        r"\bwho created you\b",
+    )
+    if not any(re.search(pattern, normalized) for pattern in patterns):
+        return None
+    return (
+        "Je suis ZeroCode, l’assistant IA conçu et développé par H@CKERBOY. "
+        "Je t’aide à réfléchir, programmer, comprendre et faire avancer tes projets. "
+        "Je ne suis pas le modèle du fournisseur qui génère mes réponses : je suis ZeroCode."
+    )
+
 
 
 def build_upstream_payload(request: ChatRequest, upstream_model: str) -> dict[str, Any]:
