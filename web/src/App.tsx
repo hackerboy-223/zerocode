@@ -15,7 +15,7 @@ export default function App(){
  const [auth,setAuth]=useState<Auth|null>(readAuth);\n const [guestBusy,setGuestBusy]=useState(false);
  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
  const [register,setRegister]=useState(false); const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
- const [threads,setThreads]=useState<Thread[]>(()=>{if(!readAuth())return [];try{return JSON.parse(localStorage.getItem("zc.web.threads")||"[]");}catch{return [];}});
+ const [threads,setThreads]=useState<Thread[]>(()=>{const savedAuth=readAuth();if(!savedAuth||savedAuth.user.role==="guest")return [];try{return JSON.parse(localStorage.getItem("zc.web.threads")||"[]");}catch{return [];}});
  const [active,setActive]=useState<string|null>(null); const [draft,setDraft]=useState(""); const [busy,setBusy]=useState(false);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null);
@@ -54,7 +54,7 @@ export default function App(){
  async function refreshToken(a:Auth):Promise<Auth>{
   const r=await fetch(a.base_url+"/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:a.refresh_token})});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Session expirée. Reconnecte-toi.");
-  const n={...a,access_token:d.access_token,refresh_token:d.refresh_token,user:d.user||a.user};sessionStorage.setItem("zc.web.auth",JSON.stringify(n));setAuth(n);return n;
+  const n={...a,access_token:d.access_token,refresh_token:d.refresh_token,user:d.user||a.user};if(a.user.role!=="guest")sessionStorage.setItem("zc.web.auth",JSON.stringify(n));setAuth(n);return n;
  }
  function newThread(){const t:Thread={id:makeId(),title:"Nouvelle conversation",messages:[],updated:Date.now()};setThreads(p=>[t,...p]);setActive(t.id);setMobileNav(false);setTimeout(()=>inputRef.current?.focus(),60);}
  async function send(text=draft){
