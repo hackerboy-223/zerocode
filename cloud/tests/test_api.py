@@ -318,3 +318,33 @@ def test_login_is_rate_limited_after_repeated_failures(client):
     blocked = client.post("/v1/auth/login", json=payload)
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_chat_request_preserves_tool_definitions_for_upstream():
+    from app.schemas import ChatRequest
+    from app.services import build_upstream_payload
+
+    tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": "list_files",
+                "description": "List project files",
+                "parameters": {"type": "object", "properties": {"path": {"type": "string"}}},
+            },
+        }
+    ]
+    request = ChatRequest(
+        model="auto",
+        messages=[{"role": "user", "content": "Inspect the project"}],
+        stream=True,
+        tools=tools,
+        tool_choice="auto",
+    )
+
+    payload = build_upstream_payload(request, "test-model")
+
+    assert payload["model"] == "test-model"
+    assert payload["tools"] == tools
+    assert payload["tool_choice"] == "auto"
+    assert payload["stream"] is True
