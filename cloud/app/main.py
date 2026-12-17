@@ -95,7 +95,7 @@ async def add_security_headers(request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    if request.url.path == "/admin" or request.url.path.startswith("/admin/"):
+    if request.url.path.endswith("/chat/completions") or request.url.path.endswith("/auth/guest"):\n        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"\n        response.headers["Pragma"] = "no-cache"\n    if request.url.path == "/admin" or request.url.path.startswith("/admin/"):
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self'; "
