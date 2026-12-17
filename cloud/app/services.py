@@ -197,7 +197,7 @@ def refresh_login(db: Session, raw_token: str) -> dict[str, Any]:
 
     replacement = new_refresh_token()
     device.refresh_token_hash = hash_refresh_token(replacement)
-    device.refresh_expires_at = now + timedelta(days=get_settings().refresh_token_days)
+    device.refresh_expires_at = now + (timedelta(hours=24) if user.role == "guest" else timedelta(days=get_settings().refresh_token_days))
     device.last_seen_at = now
     access, access_expires = issue_access_token(user.id, user.role, device.id)
     db.commit()
