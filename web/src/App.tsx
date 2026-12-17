@@ -23,6 +23,7 @@ function workspaceSegments(value:string,allowEmpty=false):string[]{
  if(parts.some(part=>part==="."||part===".."||part.includes(String.fromCharCode(0))))throw new Error("Chemin interdit.");
  const lower=parts.map(part=>part.toLowerCase()), name=lower.at(-1)||"";
  if(lower.some(part=>BLOCKED_WORKSPACE_DIRS.has(part)))throw new Error("Accès à ce dossier interdit.");
+ if(lower.slice(0,-1).some(part=>part.startsWith(".")&&![".github",".vscode"].includes(part)))throw new Error("Accès aux dossiers cachés interdit.");
  const secretExtension=[".pem",".key",".p12",".pfx",".keystore",".jks"].some(ext=>name.endsWith(ext));
  if(BLOCKED_WORKSPACE_FILES.has(name)||(name.startsWith(".env")&&![".env.example",".env.sample",".env.template",".env.dist"].includes(name))||secretExtension)throw new Error("Fichier sensible interdit.");
  return parts;
