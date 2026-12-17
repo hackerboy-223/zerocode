@@ -247,7 +247,7 @@ async def chat_completions(payload: ChatRequest, principal: CurrentPrincipal, db
                     "model": "zerocode",
                     "choices": [{"index": 0, "delta": {"role": "assistant", "content": identity_reply}, "finish_reason": None}],
                 }
-                yield ("data: " + json.dumps(chunk, ensure_ascii=False) + "\\n\\n").encode("utf-8")
+                yield ("data: " + json.dumps(chunk, ensure_ascii=False) + "\n\n").encode("utf-8")
                 final_chunk = {
                     "id": completion_id,
                     "object": "chat.completion.chunk",
@@ -255,8 +255,8 @@ async def chat_completions(payload: ChatRequest, principal: CurrentPrincipal, db
                     "model": "zerocode",
                     "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
                 }
-                yield ("data: " + json.dumps(final_chunk) + "\\n\\n").encode("utf-8")
-                yield b"data: [DONE]\\n\\n"
+                yield ("data: " + json.dumps(final_chunk) + "\n\n").encode("utf-8")
+                yield b"data: [DONE]\n\n"
 
             return StreamingResponse(
                 identity_stream(),
