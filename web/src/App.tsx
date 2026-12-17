@@ -45,7 +45,7 @@ async function executeWorkspaceReadTool(root:any,name:string,args:any):Promise<s
   for await(const [name,entry] of dir.entries()){
    if(visited>=350||entries.length>=350||matches.length>=30)return;
    const path=prefix?prefix+"/"+name:name;
-   let parts:string[];try{parts=workspaceSegments(path);}catch{continue;}
+   try{workspaceSegments(path);}catch{continue;}
    visited++;
    if(entry.kind==="directory"){
     if(name.startsWith(".")&&![".github",".vscode"].includes(name))continue;
