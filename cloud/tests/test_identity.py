@@ -1,5 +1,5 @@
 from app.schemas import ChatRequest
-from app.services import IDENTITY_SYSTEM_PROMPT, build_upstream_payload
+from app.services import IDENTITY_SYSTEM_PROMPT, build_upstream_payload, identity_reply_for
 
 
 def test_upstream_payload_always_includes_zero_code_identity():
@@ -36,9 +36,6 @@ def test_zero_code_identity_is_kept_with_client_system_messages():
     assert payload["messages"][0]["content"] == IDENTITY_SYSTEM_PROMPT
     assert payload["messages"][1]["content"] == "Réponds brièvement."
     assert payload["messages"][2]["content"] == "Présente-toi."
-
-
-from app.services import identity_reply_for
 
 
 def test_identity_question_gets_deterministic_zero_code_answer():
