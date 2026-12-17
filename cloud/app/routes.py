@@ -1,4 +1,5 @@
 import hashlib
+import json
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -42,6 +43,7 @@ from .services import (
     clear_login_failures,
     ensure_login_allowed,
     get_guardrails,
+    identity_reply_for,
     issue_login_tokens,
     proxy_chat,
     record_login_failure,
@@ -231,6 +233,44 @@ async def chat_completions(payload: ChatRequest, principal: CurrentPrincipal, db
         flags = setting.value.get("feature_flags", {})
         if isinstance(flags, dict) and flags.get("cloud_ai") is False:
             raise HTTPException(status_code=503, detail="Cloud AI has been disabled by an administrator")
+
+    identity_reply = identity_reply_for(payload.messages)
+    if identity_reply is not None:
+        completion_id = "chatcmpl-" + uuid4().hex
+        created = int(datetime.now(UTC).timestamp())
+        if payload.stream:
+            async def identity_stream():
+                chunk = {
+                    "id": completion_id,
+                    "object": "chat.completion.chunk",
+                    "created": created,
+                    "model": "zerocode",
+                    "choices": [{"index": 0, "delta": {"role": "assistant", "content": identity_reply}, "finish_reason": None}],
+                }
+                yield ("data: " + json.dumps(chunk, ensure_ascii=False) + "\\n\\n").encode("utf-8")
+                final_chunk = {
+                    "id": completion_id,
+                    "object": "chat.completion.chunk",
+                    "created": created,
+                    "model": "zerocode",
+                    "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                }
+                yield ("data: " + json.dumps(final_chunk) + "\\n\\n").encode("utf-8")
+                yield b"data: [DONE]\\n\\n"
+
+            return StreamingResponse(
+                identity_stream(),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "X-ZeroCode-Request-ID": request_id, "X-ZeroCode-Task": "identity"},
+            )
+        return {
+            "id": completion_id,
+            "object": "chat.completion",
+            "created": created,
+            "model": "zerocode",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": identity_reply}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+        }
 
     result, stream, task_type = await proxy_chat(
         db=db,
