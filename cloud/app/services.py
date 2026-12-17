@@ -120,7 +120,7 @@ def audit(
     )
 
 
-def issue_login_tokens(db: Session, user: User, device_name: str) -> dict[str, Any]:
+def issue_login_tokens(\n    db: Session, user: User, device_name: str, refresh_ttl: timedelta | None = None\n) -> dict[str, Any]:
     locked_user = db.scalar(select(User).where(User.id == user.id).with_for_update())
     if not locked_user or not locked_user.is_active:
         raise HTTPException(status_code=401, detail="Account unavailable")
@@ -146,7 +146,7 @@ def issue_login_tokens(db: Session, user: User, device_name: str) -> dict[str, A
         user_id=user.id,
         name=device_name.strip()[:120] or "ZeroCode device",
         refresh_token_hash=hash_refresh_token(raw_refresh),
-        refresh_expires_at=now + timedelta(days=get_settings().refresh_token_days),
+        refresh_expires_at=now + (refresh_ttl or timedelta(days=get_settings().refresh_token_days)),
         last_seen_at=now,
     )
     db.add(device)
