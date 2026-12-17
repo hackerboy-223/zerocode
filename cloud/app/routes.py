@@ -1,7 +1,8 @@
 from datetime import UTC, datetime, timedelta
+import hashlib
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import joinedload
@@ -12,6 +13,7 @@ from .models import (
     AuditLog,
     CloudSetting,
     Device,
+    LoginAttempt,
     ModelRoute,
     Provider,
     RequestLease,
@@ -62,9 +64,31 @@ def ready(db: DbSession) -> dict:
 
 
 @router.post("/auth/guest", tags=["authentication"])
-def create_guest_session(db: DbSession) -> dict:
+def create_guest_session(request: Request, db: DbSession) -> dict:
     """Issue a short-lived, non-persistent browser guest session."""
     now = datetime.now(UTC)
+    remote = request.client.host if request.client else "unknown"
+    rate_key = hashlib.sha256(("zerocode-guest:" + remote).encode("utf-8")).hexdigest()
+    attempt = db.scalar(select(LoginAttempt).where(LoginAttempt.key_hash == rate_key).with_for_update())
+    if not attempt:
+        attempt = LoginAttempt(key_hash=rate_key, window_started_at=now, attempts=1)
+        db.add(attempt)
+    else:
+        window_started = attempt.window_started_at
+        if window_started.tzinfo is None:
+            window_started = window_started.replace(tzinfo=UTC)
+        if now - window_started >= timedelta(minutes=15):
+            attempt.window_started_at = now
+            attempt.attempts = 1
+            attempt.blocked_until = None
+        else:
+            attempt.attempts += 1
+        if attempt.attempts > 12:
+            attempt.blocked_until = now + timedelta(minutes=15)
+    if attempt.blocked_until and attempt.blocked_until > now:
+        db.commit()
+        raise HTTPException(status_code=429, detail="Too many guest sessions. Try again later.", headers={"Retry-After": "900"})
+    db.commit()
     # Prune abandoned guest identities. Chat content is never stored by this API.
     db.execute(
         delete(User).where(
