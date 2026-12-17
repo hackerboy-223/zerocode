@@ -1,6 +1,6 @@
-# zerocode
+# ZeroCode
 
-Agent de codage autonome pour le terminal, gratuit par défaut et compatible avec plusieurs fournisseurs de modèles. Le mode `auto` sélectionne une route adaptée à la demande.
+Agent IA polyvalent conçu et développé par **H@CKERBOY**. Il t'accompagne pour comprendre, apprendre, réfléchir, rédiger, analyser, rechercher et développer tes projets. Il peut aussi agir sur un dépôt ou un environnement de travail avec des outils vérifiables, des contrôles de sécurité et des autorisations explicites. Gratuit par défaut et compatible avec plusieurs fournisseurs de modèles, le mode `auto` sélectionne une route adaptée à la demande.
 
 Créé par **H@CKERBOY** · [GitHub](https://github.com/hackerboy-223) · [Portfolio](https://hackerboy-223.vercel.app)
 
@@ -195,7 +195,7 @@ zerocode -c
 
 ## Interface Web (mobile-first)
 
-Une interface Web ZeroCode est disponible dans `web/`, avec connexion à votre compte, assistant en streaming et historique local au navigateur. Elle reprend le thème sombre et les accents bleus de Desktop, avec une navigation conçue pour mobile.
+Une interface Web ZeroCode est disponible dans `web/`, avec connexion à ton compte, assistant polyvalent en streaming et historique local au navigateur. Elle permet de poser des questions, explorer des idées, analyser des contenus et obtenir de l'aide sur des projets, dans une interface sobre adaptée au mobile.
 
 Développement local :
 
