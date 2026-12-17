@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
-import { Activity, ArrowRight, ArrowUp, Bot, Check, ChevronDown, CircleHelp, Code2, Command, FileCode2, Folder, Menu, MessageSquarePlus, MoreHorizontal, PanelLeft, Plus, Send, Settings2, ShieldCheck, Sparkles, SquarePen, Terminal, Workflow, X, Zap } from "lucide-react";
+import { Activity, ArrowRight, ArrowUp, ChevronDown, CircleHelp, Code2, Command, FileCode2, Folder, Menu, MessageSquarePlus, MoreHorizontal, Plus, Send, Settings2, ShieldCheck, Sparkles, SquarePen, Workflow, X, Zap } from "lucide-react";
 
 const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
 type Auth = { base_url:string; access_token:string; refresh_token:string; user:{email?:string; role?:string} };
@@ -30,7 +30,7 @@ export default function App(){
  const current=threads.find(t=>t.id===active)||null;
  const isGuest=auth?.user.role==="guest";
  useEffect(()=>{if(auth&&auth.user.role!=="guest")localStorage.setItem("zc.web.threads",JSON.stringify(threads));},[threads,auth]);
- useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth"});},[current?.messages,busy]);
+ useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth"});},[current?.messages,busy,lupusMessages,lupusBusy,workspace]);
  useEffect(()=>{if(notice){const id=setTimeout(()=>setNotice(""),3600);return()=>clearTimeout(id);}},[notice]);
 
  async function continueAsGuest(){
