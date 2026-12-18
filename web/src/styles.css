@@ -111,3 +111,13 @@
 .markdown-code-body .hljs-title,.markdown-code-body .hljs-function{color:#d6d6e5}
 .markdown-body .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.35em 0}
 @media(max-width:760px){.markdown-body table{display:block;overflow-x:auto;white-space:nowrap}.markdown-code-body pre{font-size:11px}.markdown-code-lines{font-size:11px}}
+
+.message-actions{display:flex;align-items:center;gap:5px;margin-top:8px;opacity:0;transition:opacity .15s ease}
+.message:hover .message-actions,.message:focus-within .message-actions{opacity:1}
+.message-actions button{display:inline-flex;align-items:center;gap:5px;min-height:27px;padding:4px 7px;border:0;border-radius:6px;background:transparent;color:#858b95;font-size:10px}
+.message-actions button:hover{background:#ffffff0b;color:#e4e4e7}
+.message-actions button:disabled{opacity:.35;cursor:not-allowed}
+.edit-mode{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 4px 10px;color:#d4d4d8;font-size:11px}
+.edit-mode button{padding:5px 8px;border:1px solid #ffffff20;border-radius:6px;background:transparent;color:#a1a1aa;font-size:10px}
+.edit-mode button:hover{background:#ffffff0d;color:#fff}
+@media(max-width:760px){.message-actions{opacity:1;flex-wrap:wrap}.message-actions button{min-height:32px;padding:5px 8px}}
