@@ -411,9 +411,11 @@ def test_conversations_sync_is_versioned_and_private(client):
     assert client.get("/v1/conversations", headers=other_headers).json()[0]["title"] == "Autre compte"
 
 
-def test_guest_cannot_sync_conversations(client):
+def test_guest_cannot_sync_conversations_or_attachments(client):
     guest = client.post("/v1/auth/guest")
+    assert guest.status_code == 200
     headers = {"Authorization": f"Bearer {guest.json()['access_token']}"}
+
     assert client.get("/v1/conversations", headers=headers).status_code == 403
     payload = {
         "title": "Local only",
@@ -421,6 +423,31 @@ def test_guest_cannot_sync_conversations(client):
         "version": 0,
     }
     assert client.put("/v1/conversations/guest-thread", headers=headers, json=payload).status_code == 403
+    assert client.delete("/v1/conversations/guest-thread", headers=headers).status_code == 403
+
+    attachment = {
+        "name": "note.txt",
+        "mime_type": "text/plain",
+        "kind": "text",
+        "content_base64": "eA==",
+    }
+    assert client.get(
+        "/v1/conversations/guest-thread/attachments",
+        headers=headers,
+    ).status_code == 403
+    assert client.get(
+        "/v1/conversations/guest-thread/attachments/file-01",
+        headers=headers,
+    ).status_code == 403
+    assert client.put(
+        "/v1/conversations/guest-thread/attachments/file-01",
+        headers=headers,
+        json=attachment,
+    ).status_code == 403
+    assert client.delete(
+        "/v1/conversations/guest-thread/attachments/file-01",
+        headers=headers,
+    ).status_code == 403
 
 
 def test_conversation_sync_rejects_oversized_messages(client):
