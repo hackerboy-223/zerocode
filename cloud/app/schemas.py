@@ -118,3 +118,42 @@ class ChatRequest(BaseModel):
             if key not in {"user", "metadata", "max_completion_tokens", "n", "best_of"}:
                 payload[key] = value
         return payload
+
+
+class ConversationUpsert(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    messages: list[dict[str, Any]] = Field(min_length=1, max_length=500)
+    folder: str | None = Field(default=None, max_length=80)
+    tags: list[str] = Field(default_factory=list, max_length=10)
+    pinned: bool = False
+    archived: bool = False
+    version: int = Field(default=0, ge=0, le=2_000_000_000)
+
+    @field_validator("folder")
+    @classmethod
+    def normalize_folder(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = " ".join(value.strip().split())
+        return normalized or None
+
+    @field_validator("tags")
+    @classmethod
+    def validate_tags(cls, values: list[str]) -> list[str]:
+        normalized = [" ".join(value.strip().split()) for value in values]
+        if any(not value or len(value) > 32 for value in normalized):
+            raise ValueError("Tags must contain between 1 and 32 characters")
+        if len({value.casefold() for value in normalized}) != len(normalized):
+            raise ValueError("Tags must be unique")
+        return normalized
+
+    @field_validator("messages")
+    @classmethod
+    def validate_conversation_messages(cls, values: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        allowed_roles = {"user", "assistant"}
+        for message in values:
+            if not isinstance(message, dict) or message.get("role") not in allowed_roles:
+                raise ValueError("Conversation messages must use user or assistant roles")
+            if not isinstance(message.get("content"), str) or len(message["content"]) > 120_000:
+                raise ValueError("Conversation message content is invalid or too large")
+        return values

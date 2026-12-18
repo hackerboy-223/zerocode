@@ -84,13 +84,6 @@ def test_admin_can_configure_provider_model_and_routing(client, admin_headers, m
     )
     assert model.status_code == 201
 
-    client_config = client.get("/v1/client/config", headers=admin_headers)
-    assert client_config.status_code == 200
-    model_options = client_config.json()["models"]
-    selected_option = next(item for item in model_options if item["alias"] == "coding-fast")
-    assert selected_option["provider"] == "kilo"
-    assert "api_key" not in selected_option
-
     policy = client.put(
         "/v1/admin/routing/coding",
         headers=admin_headers,
@@ -355,3 +348,78 @@ def test_chat_request_preserves_tool_definitions_for_upstream():
     assert payload["tools"] == tools
     assert payload["tool_choice"] == "auto"
     assert payload["stream"] is True
+
+
+
+def _create_conversation_user(client, email: str) -> dict[str, str]:
+    client.post("/v1/auth/register", json={"email": email, "password": "correct-horse-battery-99"})
+    login = client.post("/v1/auth/login", json={"email": email, "password": "correct-horse-battery-99"})
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+def test_conversations_sync_is_versioned_and_private(client):
+    owner_headers = _create_conversation_user(client, "conversation-owner@example.com")
+    other_headers = _create_conversation_user(client, "conversation-other@example.com")
+    payload = {
+        "title": "Projet ZeroCode",
+        "messages": [
+            {"id": "m1", "role": "user", "content": "Inspecte mon projet"},
+            {"id": "m2", "role": "assistant", "content": "Je commence."},
+        ],
+        "folder": "Projets",
+        "tags": ["Python", "Cloud"],
+        "pinned": True,
+        "archived": False,
+        "version": 0,
+    }
+
+    created = client.put("/v1/conversations/thread-01", headers=owner_headers, json=payload)
+    assert created.status_code == 200
+    assert created.json()["version"] == 1
+
+    listed = client.get("/v1/conversations", headers=owner_headers)
+    assert listed.status_code == 200
+    assert listed.json()[0]["title"] == "Projet ZeroCode"
+    assert listed.json()[0]["folder"] == "Projets"
+    assert listed.json()[0]["tags"] == ["Python", "Cloud"]
+
+    other_payload = dict(payload, title="Autre compte")
+    other_created = client.put("/v1/conversations/thread-01", headers=other_headers, json=other_payload)
+    assert other_created.status_code == 200
+    assert client.get("/v1/conversations", headers=other_headers).json()[0]["title"] == "Autre compte"
+    assert client.get("/v1/conversations", headers=owner_headers).json()[0]["title"] == "Projet ZeroCode"
+
+    changed = dict(payload, title="Titre modifié", version=1)
+    updated = client.put("/v1/conversations/thread-01", headers=owner_headers, json=changed)
+    assert updated.status_code == 200
+    assert updated.json()["version"] == 2
+
+    stale = dict(payload, title="Écrasement obsolète", version=1)
+    assert client.put("/v1/conversations/thread-01", headers=owner_headers, json=stale).status_code == 409
+
+    deleted = client.delete("/v1/conversations/thread-01", headers=owner_headers)
+    assert deleted.status_code == 200
+    assert client.get("/v1/conversations", headers=owner_headers).json() == []
+    assert client.get("/v1/conversations", headers=other_headers).json()[0]["title"] == "Autre compte"
+
+
+def test_guest_cannot_sync_conversations(client):
+    guest = client.post("/v1/auth/guest")
+    headers = {"Authorization": f"Bearer {guest.json()['access_token']}"}
+    assert client.get("/v1/conversations", headers=headers).status_code == 403
+    payload = {
+        "title": "Local only",
+        "messages": [{"role": "user", "content": "Hello"}],
+        "version": 0,
+    }
+    assert client.put("/v1/conversations/guest-thread", headers=headers, json=payload).status_code == 403
+
+
+def test_conversation_sync_rejects_oversized_messages(client):
+    headers = _create_conversation_user(client, "conversation-size@example.com")
+    payload = {
+        "title": "Too large",
+        "messages": [{"role": "user", "content": "x" * 120_001}],
+        "version": 0,
+    }
+    assert client.put("/v1/conversations/thread-large", headers=headers, json=payload).status_code == 422

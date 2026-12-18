@@ -13,6 +13,7 @@ from .dependencies import AdminPrincipal, CurrentPrincipal, DbSession
 from .models import (
     AuditLog,
     CloudSetting,
+    Conversation,
     Device,
     LoginAttempt,
     ModelRoute,
@@ -24,6 +25,7 @@ from .models import (
 )
 from .schemas import (
     ChatRequest,
+    ConversationUpsert,
     ClientConfigPatch,
     GuardrailsPatch,
     LoginIn,
@@ -213,7 +215,6 @@ def client_config(principal: CurrentPrincipal, db: DbSession) -> dict:
         "models": [
             {
                 "alias": item.alias,
-                "provider": item.provider.name,
                 "task_types": item.task_types,
                 "supports_tools": item.supports_tools,
                 "supports_vision": item.supports_vision,
@@ -222,6 +223,120 @@ def client_config(principal: CurrentPrincipal, db: DbSession) -> dict:
         ],
         "account": {"plan": "free"},
     }
+
+
+
+@router.get("/conversations", tags=["conversations"])
+def list_conversations(principal: CurrentPrincipal, db: DbSession) -> list[dict]:
+    if principal.user.role == "guest":
+        raise HTTPException(status_code=403, detail="Guest conversations are stored on this device only")
+    rows = db.scalars(
+        select(Conversation)
+        .where(Conversation.user_id == principal.user.id)
+        .order_by(Conversation.updated_at.desc())
+        .limit(100)
+    ).all()
+    return [
+        {
+            "id": item.id,
+            "title": item.title,
+            "messages": item.messages,
+            "folder": item.folder,
+            "tags": item.tags,
+            "pinned": item.pinned,
+            "archived": item.archived,
+            "version": item.version,
+            "created_at": item.created_at.isoformat(),
+            "updated_at": item.updated_at.isoformat(),
+        }
+        for item in rows
+    ]
+
+
+@router.put("/conversations/{conversation_id}", tags=["conversations"])
+def upsert_conversation(
+    conversation_id: str,
+    payload: ConversationUpsert,
+    principal: CurrentPrincipal,
+    db: DbSession,
+) -> dict:
+    if principal.user.role == "guest":
+        raise HTTPException(status_code=403, detail="Guest conversations are stored on this device only")
+    if not conversation_id or len(conversation_id) > 64:
+        raise HTTPException(status_code=422, detail="Invalid conversation identifier")
+
+    measured = json.dumps(payload.model_dump(), ensure_ascii=False, separators=(",", ":"))
+    if len(measured.encode("utf-8")) > 512_000:
+        raise HTTPException(status_code=413, detail="Conversation exceeds the 512 KiB sync limit")
+
+    item = db.scalar(
+        select(Conversation)
+        .where(Conversation.id == conversation_id, Conversation.user_id == principal.user.id)
+        .with_for_update()
+    )
+    if item is None:
+        if payload.version != 0:
+            raise HTTPException(status_code=409, detail="Conversation does not exist on the server")
+        count = db.scalar(
+            select(func.count(Conversation.id)).where(Conversation.user_id == principal.user.id)
+        ) or 0
+        if count >= 100:
+            raise HTTPException(status_code=413, detail="The account already has 100 synchronized conversations")
+        item = Conversation(
+            id=conversation_id,
+            user_id=principal.user.id,
+            title=payload.title,
+            messages=payload.messages,
+            folder=payload.folder,
+            tags=payload.tags,
+            pinned=payload.pinned,
+            archived=payload.archived,
+            version=1,
+        )
+        db.add(item)
+    else:
+        if item.version != payload.version:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": "Conversation changed on another device",
+                    "server_version": item.version,
+                },
+            )
+        item.title = payload.title
+        item.messages = payload.messages
+        item.folder = payload.folder
+        item.tags = payload.tags
+        item.pinned = payload.pinned
+        item.archived = payload.archived
+        item.version += 1
+
+    db.commit()
+    db.refresh(item)
+    return {
+        "id": item.id,
+        "version": item.version,
+        "updated_at": item.updated_at.isoformat(),
+    }
+
+
+@router.delete("/conversations/{conversation_id}", tags=["conversations"])
+def delete_conversation(
+    conversation_id: str,
+    principal: CurrentPrincipal,
+    db: DbSession,
+) -> dict:
+    if principal.user.role == "guest":
+        raise HTTPException(status_code=403, detail="Guest conversations are stored on this device only")
+    item = db.scalar(
+        select(Conversation)
+        .where(Conversation.id == conversation_id, Conversation.user_id == principal.user.id)
+    )
+    if not item:
+        return {"status": "deleted", "id": conversation_id}
+    db.delete(item)
+    db.commit()
+    return {"status": "deleted", "id": conversation_id}
 
 
 @router.post("/chat/completions", tags=["ai gateway"])
