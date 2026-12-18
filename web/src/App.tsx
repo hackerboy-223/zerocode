@@ -371,6 +371,7 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
  useEffect(()=>{
   let cancelled=false;
   pushedConversationRef.current.clear();
+  pushedAttachmentRef.current.clear();
   if(!auth||auth.user.role==="guest"){
    setCloudSyncReady(true);setCloudSyncStatus("local");
    return;
@@ -448,6 +449,35 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
      const serverUpdated=Date.parse(data.updated_at)||thread.updated;
      pushedConversationRef.current.set(thread.id,String(serverUpdated)+":"+String(nextVersion));
      setThreads(items=>items.map(item=>item.id===thread.id&&item.updated===thread.updated?{...item,version:nextVersion,updated:serverUpdated}:item));
+     for(const message of thread.messages){
+      for(const attachment of message.attachments||[]){
+       if(cancelled||attachment.unavailable)continue;
+       const blob=await readAttachment(attachmentOwner(activeSession),attachment.id).catch(()=>null);
+       if(!blob)continue;
+       const attachmentKey=thread.id+":"+attachment.id;
+       const attachmentDigest=blob.size+":"+blob.type;
+       if(pushedAttachmentRef.current.get(attachmentKey)===attachmentDigest)continue;
+       const kind=attachment.kind||(blob.type.startsWith("image/")?"image":attachment.extension.toLowerCase()==="pdf"?"pdf":"text");
+       try{
+        const upload=()=>fetch(activeSession.base_url+"/v1/conversations/"+encodeURIComponent(thread.id)+"/attachments/"+encodeURIComponent(attachment.id),{
+         method:"PUT",
+         headers:{"Authorization":"Bearer "+activeSession.access_token,"Content-Type":"application/json","Accept":"application/json"},
+         body:JSON.stringify({name:attachment.name,mime_type:kind==="image"?"image/webp":"text/plain",kind,content_base64:awaitBlobBase64})
+        });
+        const awaitBlobBase64=await blobToBase64(blob);
+        let uploadResponse=await upload();
+        if(uploadResponse.status===401){activeSession=await refreshToken(activeSession);uploadResponse=await upload();}
+        if(!uploadResponse.ok){
+         setCloudSyncStatus("offline");
+         setNotice("La conversation est synchronisée, mais le fichier « "+attachment.name+" » n’a pas pu être envoyé au Cloud.");
+         continue;
+        }
+        pushedAttachmentRef.current.set(attachmentKey,attachmentDigest);
+       }catch{
+        setCloudSyncStatus("offline");
+       }
+      }
+     }
     }catch{
      pushedConversationRef.current.delete(thread.id);
      setCloudSyncStatus("offline");
