@@ -15,6 +15,7 @@ type ToolTrace = { id:string; name:string; status:ToolTraceStatus; path?:string;
 type Message = { role:"user"|"assistant"; content:string; id:string; attachments?:ChatAttachment[]; toolTraces?:ToolTrace[] };
 type Thread = { id:string; title:string; messages:Message[]; updated:number; pinned?:boolean; archived?:boolean; folder?:string|null; tags?:string[]; version?:number };
 type ClientModel = { alias:string; provider:string; task_types:string[]; supports_tools:boolean; supports_vision:boolean };
+type PromptPreset = { id:string; title:string; prompt:string };
 type ChatListContext = { busy:boolean };
 function ChatVirtuosoFooter({context}:{context:ChatListContext}){
  return <div className="virtual-footer">{context.busy&&<div className="thinking"><span/><span/><span/> ZeroCode réfléchit…</div>}</div>;
@@ -110,6 +111,23 @@ function loadThreadsFor(user:Auth["user"]|null|undefined):Thread[] {
  const key=threadStorageKey(user);if(!key)return [];
  try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter(item=>item&&typeof item.id==="string"&&Array.isArray(item.messages)):[];}catch{return [];}
 }
+
+function promptPresetStorageKey(user:Auth["user"]|null|undefined):string{
+ if(user&&user.role!=="guest"){
+  const identity=String(user.id||user.email||"").trim().toLowerCase();
+  return "zc.web.presets:"+encodeURIComponent(identity||"account");
+ }
+ let guestId=sessionStorage.getItem("zc.web.guest-presets");
+ if(!guestId){guestId=Math.random().toString(36).slice(2,10);sessionStorage.setItem("zc.web.guest-presets",guestId);}
+ return "zc.web.presets:guest:"+guestId;
+}
+function loadPromptPresets(key:string):PromptPreset[]{
+ try{
+  const value=JSON.parse(localStorage.getItem(key)||"[]");
+  return Array.isArray(value)?value.filter(item=>item&&typeof item.id==="string"&&typeof item.title==="string"&&typeof item.prompt==="string"&&item.prompt.length<=12000).slice(0,30):[];
+ }catch{return [];}
+}
+
 function apiError(data:any){return String(data?.detail?.message||data?.detail||data?.error||data?.message||"Une erreur est survenue.");}
 
 export default function App(){
@@ -122,6 +140,7 @@ export default function App(){
  const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const [searchOpen,setSearchOpen]=useState(false); const [searchQuery,setSearchQuery]=useState("");
+ const [presetStore,setPresetStore]=useState<Record<string,PromptPreset[]>>(()=>{const key=promptPresetStorageKey(readAuth()?.user);return {[key]:loadPromptPresets(key)};}); const [presetsOpen,setPresetsOpen]=useState(false); const [presetNameDraft,setPresetNameDraft]=useState("");
  const [showArchived,setShowArchived]=useState(false); const [threadMenuId,setThreadMenuId]=useState<string|null>(null); const [renamingThreadId,setRenamingThreadId]=useState<string|null>(null); const [renameDraft,setRenameDraft]=useState(""); const [metadataThreadId,setMetadataThreadId]=useState<string|null>(null); const [folderDraft,setFolderDraft]=useState(""); const [tagsDraft,setTagsDraft]=useState(""); const [folderFilter,setFolderFilter]=useState(""); const [tagFilter,setTagFilter]=useState("");
  const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState(""); const [modelConfigLoading,setModelConfigLoading]=useState(false); const [exportMenuOpen,setExportMenuOpen]=useState(false); const [lastChatMetrics,setLastChatMetrics]=useState<{latencyMs:number;promptTokens?:number;completionTokens?:number;totalTokens?:number}|null>(null);
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null); const attachmentIngestionRef=useRef(false); const attachmentGenerationRef=useRef(0);
@@ -130,6 +149,11 @@ export default function App(){
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
  const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const pushedAttachmentRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set());
  const current=threads.find(t=>t.id===active)||null;
+ const presetOwnerKey=promptPresetStorageKey(auth?.user);
+ const promptPresets=presetStore[presetOwnerKey]||[];
+ function updatePromptPresets(updater:PromptPreset[]|((items:PromptPreset[])=>PromptPreset[])){
+  setPresetStore(items=>({...items,[presetOwnerKey]:typeof updater==="function"?(updater as (items:PromptPreset[])=>PromptPreset[])(items[presetOwnerKey]||[]):updater}));
+ }
  const isGuest=auth?.user.role==="guest";
  function discardPendingAttachments(items:ChatAttachment[]=pendingAttachments){
   attachmentGenerationRef.current++;
@@ -382,6 +406,10 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
  }
  useEffect(()=>{const key=threadStorageKey(auth?.user);if(key){try{localStorage.setItem(key,JSON.stringify(threads));}catch{setNotice("Le stockage local est indisponible. Tes conversations ne seront pas conservées sur cet appareil.");}}},[threads,auth]);
  useEffect(()=>{
+  try{for(const [key,items] of Object.entries(presetStore))localStorage.setItem(key,JSON.stringify(items));}
+  catch{setNotice("Les presets n'ont pas pu être conservés sur cet appareil.");}
+ },[presetStore]);
+ useEffect(()=>{
   let cancelled=false;
   pushedConversationRef.current.clear();
   pushedAttachmentRef.current.clear();
@@ -563,7 +591,7 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
    }else if(modifier&&event.key==="/"){
     event.preventDefault();inputRef.current?.focus();
    }else if(event.key==="Escape"){
-    setSearchOpen(false);setSearchQuery("");setModelMenuOpen(false);setExportMenuOpen(false);
+    setSearchOpen(false);setSearchQuery("");setModelMenuOpen(false);setExportMenuOpen(false);setPresetsOpen(false);
     setMobileNav(false);
    }
   };
@@ -836,7 +864,7 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
   components={chatVirtuosoComponents}
   itemContent={(_,m)=><div className="virtual-item"><article className={"message "+m.role}><div className="message-avatar">{m.role==="assistant"?<MessageSquare size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"ZeroCode":"Toi"}</div><div className="message-content">{m.attachments&&m.attachments.length>0&&<AttachmentCards items={m.attachments}/>}<MarkdownRenderer content={m.content}/></div><div className="message-actions"><button type="button" onClick={()=>void copyMessage(m.content)} aria-label="Copier le message"><Clipboard size={13}/> Copier</button>{m.role==="user"&&<button type="button" disabled={busy} onClick={()=>beginEdit(m)} aria-label="Modifier le message"><Pencil size={13}/> Modifier</button>}{m.role==="assistant"&&<button type="button" disabled={busy} onClick={()=>regenerateAnswer(m.id)} aria-label="Régénérer la réponse"><RefreshCw size={13}/> Régénérer</button>}<button type="button" disabled={busy} onClick={()=>deleteMessage(m.id)} aria-label="Supprimer le message"><Trash2 size={13}/> Supprimer</button></div></div></article></div>}
  />{!isAtBottom&&<button type="button" className="scroll-bottom" onClick={jumpToBottom}><ArrowDown size={14}/> Revenir en bas</button>}</div>}{chatError&&<div className="chat-error" role="alert"><div><b>Impossible de terminer la réponse</b><p>{chatError}</p></div><button type="button" onClick={()=>setChatError("")} aria-label="Fermer le message d’erreur"><X size={15}/></button></div>}</section>
-    <div className="composer-wrap"><div className="composer">{editingMessageId&&<div className="edit-mode"><span>Modification du message</span><button type="button" onClick={()=>{discardPendingAttachments();setEditingMessageId(null);setDraft("");setPendingAttachments([]);}}>Annuler</button></div>}<input ref={attachmentInputRef} className="attachment-input" type="file" multiple accept=".txt,.md,.mdx,.csv,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.scss,.sql,.sh,.yaml,.yml,.toml,.xml,.log,.ini,.pdf,image/jpeg,image/png,image/webp" onChange={event=>{void ingestAttachments(event.currentTarget.files);event.currentTarget.value="";}}/><textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Écris ce que tu as en tête…" rows={1}/><AttachmentCards items={pendingAttachments} onRemove={removePendingAttachment}/><div className="composer-bottom"><button type="button" className="attach-button" disabled={busy||(((current?.messages||[]).filter(message=>message.id!==editingMessageId).flatMap(message=>message.attachments||[]).length+pendingAttachments.length)>=MAX_ATTACHMENT_COUNT)} onClick={()=>attachmentInputRef.current?.click()} aria-label="Joindre un fichier" title="Texte/code · PDF jusqu’à 20 pages · JPG/PNG/WebP compressés"><Paperclip size={16}/></button><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour envoyer <i>·</i> Maj + Entrée pour une nouvelle ligne</div>{busy?<button className="send-btn stop-btn" type="button" onClick={()=>{chatAbortRef.current?.abort();setNotice("Génération arrêtée. Le texte reçu est conservé.");}} aria-label="Arrêter la réponse" title="Arrêter la réponse"><Square size={14}/></button>:<button className="send-btn" disabled={!draft.trim()&&!pendingAttachments.length} onClick={()=>void send()} aria-label="Envoyer"><ArrowUp size={18}/></button>}</div></div><div className="composer-note"><ShieldCheck size={12}/> ZeroCode Chat · Une conversation, sans pression.</div></div>
+    <div className="composer-wrap"><div className="composer">{editingMessageId&&<div className="edit-mode"><span>Modification du message</span><button type="button" onClick={()=>{discardPendingAttachments();setEditingMessageId(null);setDraft("");setPendingAttachments([]);}}>Annuler</button></div>}<input ref={attachmentInputRef} className="attachment-input" type="file" multiple accept=".txt,.md,.mdx,.csv,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.scss,.sql,.sh,.yaml,.yml,.toml,.xml,.log,.ini,.pdf,image/jpeg,image/png,image/webp" onChange={event=>{void ingestAttachments(event.currentTarget.files);event.currentTarget.value="";}}/><textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Écris ce que tu as en tête…" rows={1}/><AttachmentCards items={pendingAttachments} onRemove={removePendingAttachment}/><div className="composer-bottom">{presetsOpen&&<div className="preset-panel"><div className="preset-panel-head"><b>Prompts enregistrés</b><button type="button" onClick={()=>setPresetsOpen(false)} aria-label="Fermer les presets"><X size={14}/></button></div>{promptPresets.length===0&&<p className="preset-empty">Aucun preset enregistré.</p>}{promptPresets.map(preset=><div className="preset-row" key={preset.id}><button type="button" className="preset-use" onClick={()=>{setDraft(preset.prompt);setPresetsOpen(false);inputRef.current?.focus();}}><b>{preset.title}</b><small>{preset.prompt}</small></button><button type="button" className="preset-delete" aria-label={"Supprimer "+preset.title} onClick={()=>updatePromptPresets(items=>items.filter(item=>item.id!==preset.id))}><Trash2 size={13}/></button></div>)}<form className="preset-save-form" onSubmit={event=>{event.preventDefault();const title=presetNameDraft.trim();if(!title||!draft.trim())return;if(promptPresets.length>=30){setNotice("Tu peux conserver jusqu’à 30 presets.");return;}updatePromptPresets(items=>[...items,{id:makeId(),title:title.slice(0,48),prompt:draft.trim().slice(0,12000)}]);setPresetNameDraft("");setNotice("Prompt enregistré dans tes presets.");}}><input value={presetNameDraft} maxLength={48} onChange={event=>setPresetNameDraft(event.target.value)} placeholder="Nom du preset…"/><button type="submit" disabled={!presetNameDraft.trim()||!draft.trim()}>Enregistrer le prompt actuel</button></form></div>}<button type="button" className="preset-toggle" aria-expanded={presetsOpen} onClick={()=>setPresetsOpen(value=>!value)}><BookOpen size={15}/> Presets</button><button type="button" className="attach-button" disabled={busy||(((current?.messages||[]).filter(message=>message.id!==editingMessageId).flatMap(message=>message.attachments||[]).length+pendingAttachments.length)>=MAX_ATTACHMENT_COUNT)} onClick={()=>attachmentInputRef.current?.click()} aria-label="Joindre un fichier" title="Texte/code · PDF jusqu’à 20 pages · JPG/PNG/WebP compressés"><Paperclip size={16}/></button><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour envoyer <i>·</i> Maj + Entrée pour une nouvelle ligne</div>{busy?<button className="send-btn stop-btn" type="button" onClick={()=>{chatAbortRef.current?.abort();setNotice("Génération arrêtée. Le texte reçu est conservé.");}} aria-label="Arrêter la réponse" title="Arrêter la réponse"><Square size={14}/></button>:<button className="send-btn" disabled={!draft.trim()&&!pendingAttachments.length} onClick={()=>void send()} aria-label="Envoyer"><ArrowUp size={18}/></button>}</div></div><div className="composer-note"><ShieldCheck size={12}/> ZeroCode Chat · Une conversation, sans pression.</div></div>
    </>:<>
     <section className="agent-stage">
      <div className="agent-layout"><div className="agent-main">
