@@ -121,3 +121,15 @@
 .edit-mode button{padding:5px 8px;border:1px solid #ffffff20;border-radius:6px;background:transparent;color:#a1a1aa;font-size:10px}
 .edit-mode button:hover{background:#ffffff0d;color:#fff}
 @media(max-width:760px){.message-actions{opacity:1;flex-wrap:wrap}.message-actions button{min-height:32px;padding:5px 8px}}
+
+.search-chat{height:38px;margin-top:7px;padding:0 11px;display:flex;align-items:center;gap:9px;border:1px solid transparent;border-radius:9px;background:transparent;color:#a1a1aa;text-align:left;font-size:12px;transition:background .16s,color .16s}
+.search-chat:hover{background:#ffffff08;color:#f4f4f5}
+.search-chat>span{margin-left:auto;color:#71717a;font-size:9px}
+.side-search{display:flex;align-items:center;gap:7px;margin:8px 2px 3px;padding:0 8px;height:36px;border:1px solid #ffffff20;border-radius:8px;background:#101216;color:#858b95}
+.side-search:focus-within{border-color:#ffffff45}
+.side-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#f4f4f5;font-size:11px}
+.side-search input::placeholder{color:#71717a}
+.side-search button{width:24px;height:24px;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:#858b95}
+.side-search button:hover{background:#ffffff0e;color:#fff}
+.search-empty{padding:11px 9px;color:#777e88;font-size:10px}
+@media(max-width:760px){.search-chat{min-height:40px}}
