@@ -798,8 +798,9 @@ async function reloadConflictFromCloud(threadId:string){
   const user:Message={role:"user",content:prompt,id:makeId()};
   const history=[...lupusHistory.current,{role:"user",content:prompt}];
   lupusHistory.current=history;setLupusMessages(p=>[...p,user]);setDraft("");setLupusBusy(true);setLupusStatus("Analyse de la mission");
+  let missionTimedOut=false;let requestTimeout:ReturnType<typeof window.setTimeout>|undefined;
   try{
-   let session=auth;let finished=false;let toolCount=0;let missionTimedOut=false;let requestTimeout:ReturnType<typeof window.setTimeout>|undefined;
+   let session=auth;let finished=false;let toolCount=0;
    for(let step=0;step<8&&!finished&&!controller.signal.aborted;step++){
     const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:[{role:"system",content:LUPUS_SYSTEM_PROMPT},...history],...(workspaceHandle?{tools:LUPUS_TOOLS,tool_choice:"auto"}:{}),stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
     requestTimeout=window.setTimeout(()=>{missionTimedOut=true;controller.abort();},120000);
