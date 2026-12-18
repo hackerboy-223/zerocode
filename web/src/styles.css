@@ -306,3 +306,29 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
  .attachment-card{width:min(100%,205px)}
  .attach-button{width:36px;height:36px}
 }
+
+
+/* Conversation organization and synchronization */
+.thread-filters{display:grid;grid-template-columns:1fr;gap:6px;margin:10px 2px 7px}
+.thread-filters select,.thread-filters input{width:100%;height:32px;min-width:0;padding:0 9px;border:1px solid #ffffff18;border-radius:7px;background:#111317;color:#d4d4d8;font-size:10px}
+.thread-filters input::placeholder{color:#71717a}
+.thread-filters select:focus,.thread-filters input:focus{outline:0;border-color:#ffffff45}
+.thread-item-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.thread-item-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:500}
+.thread-item-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#777e88;font-size:9px}
+.thread-metadata-form{position:absolute;z-index:12;left:7px;right:7px;top:calc(100% + 4px);display:grid;gap:8px;padding:10px;border:1px solid #ffffff22;border-radius:9px;background:#1b1e23;box-shadow:0 14px 35px #000b}
+.thread-metadata-form label{display:grid;gap:4px;color:#a1a1aa;font-size:9px}
+.thread-metadata-form input{width:100%;min-width:0;height:31px;padding:0 8px;border:1px solid #ffffff1c;border-radius:6px;background:#0e1013;color:#f4f4f5;font-size:10px}
+.thread-metadata-form>div{display:flex;justify-content:flex-end;gap:6px}
+.thread-metadata-form>div button{min-height:28px;padding:0 9px;border:1px solid #ffffff1c;border-radius:6px;background:#25292f;color:#d4d4d8;font-size:9px}
+.thread-metadata-form>div button[type=submit]{border-color:#e4e4e7;background:#e4e4e7;color:#111318}
+.cloud-sync-synced{color:#b7c5b9}
+.cloud-sync-syncing,.cloud-sync-loading{color:#d4d4d8}
+.cloud-sync-offline{color:#d6b48c}
+.cloud-sync-conflict{color:#e3a3a7}
+.attachment-card .attachment-card-copy small{line-height:1.35}
+@media(max-width:760px){
+ .thread-filters{grid-template-columns:1fr 1fr;gap:5px}
+ .thread-filters select,.thread-filters input{height:36px;font-size:10px}
+ .thread-metadata-form{left:4px;right:4px}
+}
