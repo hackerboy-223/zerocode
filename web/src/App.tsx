@@ -1,6 +1,6 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import MarkdownRenderer from "./components/MarkdownRenderer";
-import { readAttachment, removeAttachments, saveAttachment } from "./services/attachment-store";
+import { clearGuestAttachments, readAttachment, removeAttachments, saveAttachment } from "./services/attachment-store";
 import { imageBlobToDataUrl, ingestLocalFile } from "./services/file-ingestion";
 import { base64ToBlob, blobToBase64 } from "./services/attachment-transfer";
 import { Virtuoso, type Components, type VirtuosoHandle } from "react-virtuoso";
@@ -441,6 +441,16 @@ async function reloadConflictFromCloud(threadId:string){
   setNotice("Nouvelle réponse en cours à partir du dernier message utilisateur.");
   void send(history[history.length-1].content,{history});
  }
+ useEffect(()=>{
+  void clearGuestAttachments().catch(()=>{});
+  try{
+   sessionStorage.removeItem("zc.web.guest.attachment-owner");
+   for(let index=localStorage.length-1;index>=0;index--){
+    const key=localStorage.key(index);
+    if(key?.startsWith("zc.web.presets:guest:"))localStorage.removeItem(key);
+   }
+  }catch{}
+ },[]);
  useEffect(()=>{const key=threadStorageKey(auth?.user);if(key){try{localStorage.setItem(key,JSON.stringify(threads));}catch{setNotice("Le stockage local est indisponible. Tes conversations ne seront pas conservées sur cet appareil.");}}},[threads,auth]);
  useEffect(()=>{
   setPresetStore(items=>({...items,[presetOwnerKey]:loadPromptPresets(presetOwnerKey)}));
