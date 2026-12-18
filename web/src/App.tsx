@@ -141,7 +141,17 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
   if(!activeAuth)return null;
   const owner=attachmentOwner(activeAuth);
   const local=await readAttachment(owner,attachment.id).catch(()=>null);
-  if(local)return local;
+  if(local){
+   if(attachment.unavailable||attachment.status!=="ready"){
+    setThreads(items=>items.map(thread=>thread.id===threadId?{
+     ...thread,messages:thread.messages.map(message=>({
+      ...message,
+      attachments:message.attachments?.map(item=>item.id===attachment.id?{...item,status:"ready",unavailable:false}:item)
+     }))
+    }:thread));
+   }
+   return local;
+  }
   if(activeAuth.user.role==="guest")return null;
   try{
    let session=activeAuth;
@@ -155,6 +165,7 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
    if(typeof data.content_base64!=="string"||typeof data.mime_type!=="string")return null;
    const blob=base64ToBlob(data.content_base64,data.mime_type);
    await saveAttachment(owner,attachment.id,blob);
+   pushedAttachmentRef.current.set(threadId+":"+attachment.id,blob.size+":"+blob.type);
    setThreads(items=>items.map(thread=>thread.id===threadId?{
     ...thread,messages:thread.messages.map(message=>({
      ...message,
@@ -187,7 +198,7 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
  }
  async function restoreThreadAttachments(thread:Thread){
   if(!auth||auth.user.role==="guest")return;
-  const files=thread.messages.flatMap(message=>message.attachments||[]).filter(item=>item.unavailable);
+  const files=thread.messages.flatMap(message=>message.attachments||[]);
   for(const attachment of files){
    await getAttachmentBlob(thread.id,attachment);
   }
