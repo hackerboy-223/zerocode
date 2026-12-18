@@ -43,7 +43,13 @@ from .schemas import (
     RoutingPolicyIn,
     UserStatusPatch,
 )
-from .security import DUMMY_PASSWORD_HASH, decrypt_secret, encrypt_secret, hash_password, hash_refresh_token
+from .security import (
+    DUMMY_PASSWORD_HASH,
+    decrypt_secret,
+    encrypt_secret,
+    hash_password,
+    hash_refresh_token,
+)
 from .services import (
     audit,
     authenticate_user,
