@@ -393,3 +393,66 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
 /* Reset native button rendering for the sync status pill. */
 .status-pill{padding:2px 6px;border:0;background:transparent;font:inherit;letter-spacing:.3px}
 .status-pill:hover{background:#ffffff0a}
+
+
+/* Final neutral palette lock: no legacy blue or violet surfaces. */
+.primary,
+.send-btn,
+.lupus-send,
+.write-approve{
+  background:#e5e7eb;
+  color:#111318;
+  border-color:#ffffff20;
+  box-shadow:none;
+}
+.primary:hover,
+.send-btn:hover,
+.lupus-send:hover,
+.write-approve:hover{
+  background:#d4d4d8;
+  color:#111318;
+  filter:none;
+}
+.primary:disabled,
+.send-btn:disabled,
+.lupus-send:disabled,
+.write-approve:disabled{opacity:.38}
+.eyebrow span,
+.welcome-eyebrow>span:first-child,
+.agent-kicker>span,
+.model-chip span,
+.thinking span{
+  background:#a1a1aa;
+  box-shadow:none;
+}
+.markdown-code-body .hljs-keyword,
+.markdown-code-body .hljs-selector-tag,
+.markdown-code-body .hljs-title,
+.markdown-code-body .hljs-function{
+  color:#d4d4d8;
+}
+.markdown-code-body .hljs-string,
+.markdown-code-body .hljs-attr{color:#b7c5b9}
+.markdown-code-body .hljs-number,
+.markdown-code-body .hljs-literal{color:#d8c6a5}
+.agent-prompts button>span,
+.suggestion>span,
+.rail-lupus-icon,
+.auth-icon,
+.welcome-symbol{
+  background:#25292f;
+  color:#e4e4e7;
+  border-color:#ffffff18;
+  box-shadow:none;
+}
+.agent-prompts button:hover,
+.suggestion:hover{
+  border-color:#ffffff30;
+  background:#202328;
+}
+.agent-live i,
+.rail-live i,
+.status-dot{background:#a1a1aa;box-shadow:none}
+.selection-accent,
+.active-accent,
+.lupus-accent{color:#d4d4d8}
