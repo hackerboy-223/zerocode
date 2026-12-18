@@ -29,7 +29,7 @@ Le résultat statique est généré dans `web/dist`. Pour Vercel : répertoire r
 - Rendu Markdown, tableaux, formules, coloration syntaxique et copie des blocs de code.
 - Pièces jointes : texte/code, extraction de texte PDF et images JPG/PNG/WebP compressées. Les fichiers sont conservés dans IndexedDB sur l’appareil ; les comptes connectés peuvent synchroniser les pièces jointes avec leur conversation Cloud.
 - Export Markdown et JSON, avec le contenu des fichiers disponibles.
-- Presets de prompts conservés localement dans le navigateur.
+- Presets de prompts conservés localement et séparés entre Chat et LUPUS.
 
 ### Raccourcis
 
