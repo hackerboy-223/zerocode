@@ -349,6 +349,10 @@ export default function App(){
   else if(editingMessageId){
    const editIndex=thread.messages.findIndex(message=>message.id===editingMessageId&&message.role==="user");
    if(editIndex>=0){
+    const previousAttachments=thread.messages[editIndex].attachments||[];
+    const retainedIds=new Set(pendingAttachments.map(item=>item.id));
+    const removedIds=previousAttachments.filter(item=>!retainedIds.has(item.id)).map(item=>item.id);
+    if(removedIds.length&&auth)void removeAttachments(attachmentOwner(auth),removedIds).catch(()=>setNotice("Le message a été modifié, mais certains anciens fichiers n’ont pas pu être nettoyés."));
     history=[...thread.messages.slice(0,editIndex),{...thread.messages[editIndex],content:messageText,attachments:pendingAttachments.length?[...pendingAttachments]:undefined}];
     setNotice("Prompt modifié. Les réponses suivantes ont été remplacées.");
    }else history=[...thread.messages,user];
