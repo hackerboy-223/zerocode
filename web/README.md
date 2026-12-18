@@ -27,7 +27,7 @@ Le résultat statique est généré dans `web/dist`. Pour Vercel : répertoire r
 - Recherche plein texte, renommage, archivage, épinglage, dossiers et tags.
 - Modification d’un prompt avec remplacement explicite des réponses suivantes, régénération et suppression des messages.
 - Rendu Markdown, tableaux, formules, coloration syntaxique et copie des blocs de code.
-- Pièces jointes : texte/code, extraction de texte PDF et images JPG/PNG/WebP compressées. Les fichiers sont conservés dans IndexedDB sur l’appareil ; les comptes connectés peuvent synchroniser les pièces jointes avec leur conversation Cloud.
+- Pièces jointes : texte/code, extraction de texte PDF et images JPG/PNG/WebP compressées. En mode invité, les fichiers restent en mémoire dans l’onglet et disparaissent avec la session ; pour les comptes connectés, ils sont conservés dans IndexedDB sur l’appareil et peuvent être synchronisés avec la conversation Cloud.
 - Export Markdown et JSON, avec le contenu des fichiers disponibles.
 - Presets de prompts conservés localement et séparés entre Chat et LUPUS.
 
