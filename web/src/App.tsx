@@ -9,7 +9,7 @@ type Auth = { base_url:string; access_token:string; refresh_token:string; user:{
 type AttachmentStatus = "reading"|"ready"|"error";
 type ChatAttachment = { id:string; name:string; extension:string; mimeType:string; size:number; status:AttachmentStatus };
 type Message = { role:"user"|"assistant"; content:string; id:string; attachments?:ChatAttachment[] };
-type Thread = { id:string; title:string; messages:Message[]; updated:number; pinned?:boolean; archived?:boolean };
+type Thread = { id:string; title:string; messages:Message[]; updated:number; pinned?:boolean; archived?:boolean; folder?:string|null; tags?:string[]; version?:number };
 type ClientModel = { alias:string; provider:string; task_types:string[]; supports_tools:boolean; supports_vision:boolean };
 type ChatListContext = { busy:boolean };
 function ChatVirtuosoFooter({context}:{context:ChatListContext}){
@@ -123,9 +123,9 @@ export default function App(){
  const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState(""); const [modelConfigLoading,setModelConfigLoading]=useState(false); const [exportMenuOpen,setExportMenuOpen]=useState(false); const [lastChatMetrics,setLastChatMetrics]=useState<{latencyMs:number;promptTokens?:number;completionTokens?:number;totalTokens?:number}|null>(null);
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null); const attachmentIngestionRef=useRef(false); const attachmentGenerationRef=useRef(0);
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
- const [chatError,setChatError]=useState("");
+ const [chatError,setChatError]=useState(""); const [cloudSyncReady,setCloudSyncReady]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState<"local"|"loading"|"synced"|"syncing"|"offline"|"conflict">("local");
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
- const newThreadActionRef=useRef<()=>void>(()=>{});
+ const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set());
  const current=threads.find(t=>t.id===active)||null;
  const isGuest=auth?.user.role==="guest";
  function discardPendingAttachments(items:ChatAttachment[]=pendingAttachments){
@@ -154,11 +154,19 @@ export default function App(){
   if(archived&&active===threadId)setActive(null);
   setThreadMenuId(null);setNotice(archived?"Conversation archivée.":"Conversation restaurée.");
  }
- function deleteThread(threadId:string){
+ async function deleteThread(threadId:string){
   const thread=threads.find(item=>item.id===threadId);if(!thread)return;
   if(!window.confirm("Supprimer définitivement « "+thread.title+" » ?"))return;
   if(auth){const attachmentIds=thread.messages.flatMap(message=>message.attachments||[]).map(item=>item.id);void removeAttachments(attachmentOwner(auth),attachmentIds).catch(()=>setNotice("La conversation a été supprimée, mais certains fichiers locaux n’ont pas pu être nettoyés."));}
   setThreads(items=>items.filter(item=>item.id!==threadId));
+  if(auth&&auth.user.role!=="guest"&&thread.version){
+   try{
+    let session=auth;
+    const request=()=>fetch(session.base_url+"/v1/conversations/"+encodeURIComponent(threadId),{method:"DELETE",headers:{"Authorization":"Bearer "+session.access_token}});
+    let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
+    if(!response.ok)throw new Error("delete failed");
+   }catch{setNotice("Conversation supprimée de cet appareil, mais sa suppression Cloud n’a pas abouti.");}
+  }
   if(active===threadId)setActive(null);
   setThreadMenuId(null);setNotice("Conversation supprimée.");
  }
@@ -275,6 +283,95 @@ export default function App(){
   void send(history[history.length-1].content,{history});
  }
  useEffect(()=>{const key=threadStorageKey(auth?.user);if(key){try{localStorage.setItem(key,JSON.stringify(threads));}catch{setNotice("Le stockage local est indisponible. Tes conversations ne seront pas conservées sur cet appareil.");}}},[threads,auth]);
+ useEffect(()=>{
+  let cancelled=false;
+  pushedConversationRef.current.clear();
+  if(!auth||auth.user.role==="guest"){
+   setCloudSyncReady(true);setCloudSyncStatus("local");
+   return;
+  }
+  setCloudSyncReady(false);setCloudSyncStatus("loading");
+  const session:Auth=auth;
+  async function loadRemote(){
+   try{
+    let activeSession=session;
+    const request=()=>fetch(activeSession.base_url+"/v1/conversations",{headers:{"Authorization":"Bearer "+activeSession.access_token,"Accept":"application/json"}});
+    let response=await request();
+    if(response.status===401){activeSession=await refreshToken(activeSession);response=await request();}
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(apiError(payload));
+    if(cancelled)return;
+    const remoteRows=Array.isArray(payload)?payload:[];
+    const remoteThreads:Thread[]=remoteRows.filter((item:any)=>item&&typeof item.id==="string"&&Array.isArray(item.messages)).map((item:any)=>({
+     id:item.id,title:String(item.title||"Nouvelle conversation"),messages:item.messages.map((message:any)=>({
+      ...message,
+      attachments:Array.isArray(message.attachments)?message.attachments.map((attachment:any)=>({...attachment,status:"error",unavailable:true})):undefined
+     })),
+     updated:Date.parse(item.updated_at)||Date.now(),
+     pinned:Boolean(item.pinned),archived:Boolean(item.archived),folder:typeof item.folder==="string"?item.folder:null,
+     tags:Array.isArray(item.tags)?item.tags.filter((tag:any)=>typeof tag==="string"):[],
+     version:Number(item.version)||1
+    }));
+    setThreads(local=>{
+     const localById=new Map(local.map(thread=>[thread.id,thread]));
+     const merged=remoteThreads.map(remote=>{
+      const current=localById.get(remote.id);
+      if(!current)return remote;
+      localById.delete(remote.id);
+      return current.updated>remote.updated?{...current,version:remote.version}:{...remote,messages:current.messages.some(message=>message.attachments?.some(attachment=>!attachment.unavailable))?current.messages:remote.messages};
+     });
+     return [...merged,...localById.values()].sort((a,b)=>b.updated-a.updated);
+    });
+    setCloudSyncStatus("synced");
+   }catch(error){
+    if(!cancelled){setCloudSyncStatus("offline");setNotice("Synchronisation indisponible. Tes conversations locales sont conservées.");}
+   }finally{
+    if(!cancelled)setCloudSyncReady(true);
+   }
+  }
+  void loadRemote();
+  return()=>{cancelled=true;};
+ },[auth]);
+ useEffect(()=>{
+  if(!cloudSyncReady||!auth||auth.user.role==="guest")return;
+  let cancelled=false;
+  const timer=window.setTimeout(async()=>{
+   setCloudSyncStatus("syncing");
+   let activeSession=auth;
+   for(const thread of [...threads]){
+    if(cancelled)break;
+    if(!thread.messages.length)continue;
+    const digest=String(thread.updated)+":"+String(thread.version||0);
+    if(pushedConversationRef.current.get(thread.id)===digest)continue;
+    pushedConversationRef.current.set(thread.id,digest);
+    try{
+     const body={title:thread.title,messages:thread.messages,folder:thread.folder||null,tags:thread.tags||[],pinned:Boolean(thread.pinned),archived:Boolean(thread.archived),version:thread.version||0};
+     const request=()=>fetch(activeSession.base_url+"/v1/conversations/"+encodeURIComponent(thread.id),{
+      method:"PUT",headers:{"Authorization":"Bearer "+activeSession.access_token,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)
+     });
+     let response=await request();
+     if(response.status===401){activeSession=await refreshToken(activeSession);response=await request();}
+     const data=await response.json().catch(()=>({}));
+     if(response.status===409){
+      setCloudSyncStatus("conflict");
+      setNotice("Cette conversation a été modifiée sur un autre appareil. Recharge-la avant de continuer pour éviter un écrasement.");
+      continue;
+     }
+     if(!response.ok)throw new Error(apiError(data));
+     const nextVersion=Number(data.version)||thread.version||1;
+     const serverUpdated=Date.parse(data.updated_at)||thread.updated;
+     pushedConversationRef.current.set(thread.id,String(serverUpdated)+":"+String(nextVersion));
+     setThreads(items=>items.map(item=>item.id===thread.id&&item.updated===thread.updated?{...item,version:nextVersion,updated:serverUpdated}:item));
+    }catch{
+     pushedConversationRef.current.delete(thread.id);
+     setCloudSyncStatus("offline");
+    }
+   }
+   if(!cancelled&&cloudSyncStatus!=="conflict")setCloudSyncStatus("synced");
+  },700);
+  return()=>{cancelled=true;window.clearTimeout(timer);};
+ },[threads,auth,cloudSyncReady]);
+
  useEffect(()=>{
   if(workspace==="lupus"){endRef.current?.scrollIntoView({behavior:"smooth",block:"end"});return;}
   if(shouldStickToBottomRef.current){
