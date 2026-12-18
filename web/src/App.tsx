@@ -361,7 +361,7 @@ export default function App(){
    setEditingMessageId(null);
   }else history=[...thread.messages,user];
   const assistantId=makeId();const controller=new AbortController();chatAbortRef.current=controller;
-  let answer="";const requestStartedAt=performance.now();let reportedUsage:any=null;
+  let answer="";const requestStartedAt=performance.now();let reportedUsage:any=null;let requestTimedOut=false;let requestTimeout:ReturnType<typeof window.setTimeout>|undefined;
   const update=(value:string)=>setThreads(p=>p.map(t=>t.id===thread!.id?{...t,messages:[...history,{role:"assistant",content:value,id:assistantId}],updated:Date.now()}:t));
   setChatError("");shouldStickToBottomRef.current=true;setIsAtBottom(true);
   setThreads(p=>p.map(t=>t.id===thread!.id?{...t,title:t.messages.length?t.title:messageText.slice(0,42),messages:history,updated:Date.now()}:t));
@@ -380,8 +380,18 @@ export default function App(){
     return {role:message.role,content:[message.content,...fileBlocks].filter(Boolean).join("\n\n")};
    }));
    const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:selectedModel,messages:outboundMessages,stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
+   requestTimeout=window.setTimeout(()=>{requestTimedOut=true;controller.abort();},120000);
    let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
-   if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(apiError(d));}
+   if(!response.ok){
+    const d=await response.json().catch(()=>({}));
+    const retryAfter=response.headers.get("Retry-After");
+    if(response.status===429)throw new Error("Limite de requêtes atteinte. "+(retryAfter&&Number(retryAfter)>0?"Réessaye dans "+retryAfter+" secondes.":"Réessaye dans quelques instants."));
+    if(response.status===408||response.status===504)throw new Error("Le fournisseur a dépassé le délai de réponse. Réessaye.");
+    if(response.status===413)throw new Error("La conversation ou les pièces jointes dépassent la taille acceptée par le serveur.");
+    if(response.status===401||response.status===403)throw new Error("Session non autorisée. Reconnecte-toi.");
+    if(response.status>=500)throw new Error("Le service IA est temporairement indisponible. Réessaye plus tard.");
+    throw new Error(apiError(d));
+   }
    if(!response.body)throw new Error("Le flux de réponse n'est pas disponible.");
    const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";
    const consumeLine=(line:string)=>{
@@ -403,10 +413,12 @@ export default function App(){
    setLastChatMetrics({latencyMs:Math.round(performance.now()-requestStartedAt),promptTokens:typeof reportedUsage?.prompt_tokens==="number"?reportedUsage.prompt_tokens:undefined,completionTokens:typeof reportedUsage?.completion_tokens==="number"?reportedUsage.completion_tokens:undefined,totalTokens:typeof reportedUsage?.total_tokens==="number"?reportedUsage.total_tokens:undefined});
    if(!answer.trim())setChatError("Le fournisseur n'a renvoyé aucun texte. Tu peux réessayer.");
   }catch(err){
-   const cancelled=controller.signal.aborted||(err instanceof Error&&err.name==="AbortError");
-   if(cancelled){if(answer.trim())update(answer);}
-   else setChatError(err instanceof Error?err.message:"La requête n'a pas pu aboutir.");
+   const cancelled=!requestTimedOut&&(controller.signal.aborted||(err instanceof Error&&err.name==="AbortError"));
+   if(requestTimedOut){if(answer.trim())update(answer);setChatError("La réponse a dépassé le délai de 2 minutes. Le texte déjà reçu est conservé.");}
+   else if(cancelled){if(answer.trim())update(answer);}
+   else setChatError(err instanceof Error?err.message:"La requête n’a pas pu aboutir.");
   }finally{
+   if(requestTimeout!==undefined)window.clearTimeout(requestTimeout);
    if(chatAbortRef.current===controller)chatAbortRef.current=null;
    setBusy(false);inputRef.current?.focus();
   }
