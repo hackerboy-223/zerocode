@@ -1,7 +1,6 @@
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
-GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
 
 export type LocalFileKind = "text" | "pdf" | "image";
 
@@ -57,7 +56,6 @@ async function readPdfFile(file: File): Promise<IngestedLocalFile> {
 
   const loadingTask = getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
-    isEvalSupported: false,
     useSystemFonts: false,
   });
 
