@@ -164,3 +164,27 @@ class ConversationAttachmentUpsert(BaseModel):
     mime_type: Literal["text/plain", "image/webp"]
     kind: Literal["text", "pdf", "image"]
     content_base64: str = Field(min_length=1, max_length=90_000)
+
+    @field_validator("name")
+    @classmethod
+    def validate_attachment_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if (
+            not normalized
+            or "/" in normalized
+            or "\\" in normalized
+            or any(ord(character) < 32 or ord(character) == 127 for character in normalized)
+            or normalized in {".", ".."}
+        ):
+            raise ValueError("Attachment name must be a plain filename")
+        return normalized
+
+    @field_validator("mime_type")
+    @classmethod
+    def validate_attachment_media_type(cls, value: str, info) -> str:
+        kind = info.data.get("kind")
+        if kind == "image" and value != "image/webp":
+            raise ValueError("Images must use compressed WebP")
+        if kind in {"text", "pdf"} and value != "text/plain":
+            raise ValueError("Text and PDF extracts must use text/plain")
+        return value

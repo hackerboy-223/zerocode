@@ -2,6 +2,7 @@ import base64
 import binascii
 import hashlib
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -273,7 +274,7 @@ def upsert_conversation(
 ) -> dict:
     if principal.user.role == "guest":
         raise HTTPException(status_code=403, detail="Guest conversations are stored on this device only")
-    if not conversation_id or len(conversation_id) > 64:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", conversation_id):
         raise HTTPException(status_code=422, detail="Invalid conversation identifier")
 
     measured = json.dumps(payload.model_dump(), ensure_ascii=False, separators=(",", ":"))
@@ -349,6 +350,8 @@ def delete_conversation_attachment(
 ) -> dict:
     if principal.user.role == "guest":
         raise HTTPException(status_code=403, detail="Guest attachments are stored on this device only")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", conversation_id) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", attachment_id):
+        raise HTTPException(status_code=422, detail="Invalid attachment identifier")
     item = db.scalar(
         select(ConversationAttachment).where(
             ConversationAttachment.id == attachment_id,
@@ -418,7 +421,7 @@ def upsert_conversation_attachment(
     )
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    if not attachment_id or len(attachment_id) > 64:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", attachment_id):
         raise HTTPException(status_code=422, detail="Invalid attachment identifier")
     try:
         content = base64.b64decode(payload.content_base64, validate=True)
@@ -439,6 +442,27 @@ def upsert_conversation_attachment(
             ConversationAttachment.user_id == principal.user.id,
         )
     )
+    existing_id_filter = ConversationAttachment.id != attachment_id
+    image_bytes = db.scalar(
+        select(func.coalesce(func.sum(ConversationAttachment.size), 0)).where(
+            ConversationAttachment.conversation_id == conversation_id,
+            ConversationAttachment.user_id == principal.user.id,
+            ConversationAttachment.kind == "image",
+            existing_id_filter,
+        )
+    ) or 0
+    text_bytes = db.scalar(
+        select(func.coalesce(func.sum(ConversationAttachment.size), 0)).where(
+            ConversationAttachment.conversation_id == conversation_id,
+            ConversationAttachment.user_id == principal.user.id,
+            ConversationAttachment.kind != "image",
+            existing_id_filter,
+        )
+    ) or 0
+    if payload.kind == "image" and image_bytes + len(content) > 48 * 1024:
+        raise HTTPException(status_code=413, detail="Total image attachments exceed 48 KiB")
+    if payload.kind != "image" and text_bytes + len(content) > 32 * 1024:
+        raise HTTPException(status_code=413, detail="Total text and PDF attachments exceed 32 KiB")
     if item is None:
         collision = db.get(ConversationAttachment, attachment_id)
         if collision:
@@ -481,6 +505,8 @@ def read_conversation_attachment(
 ) -> dict:
     if principal.user.role == "guest":
         raise HTTPException(status_code=403, detail="Guest attachments are stored on this device only")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", conversation_id) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", attachment_id):
+        raise HTTPException(status_code=422, detail="Invalid attachment identifier")
     item = db.scalar(
         select(ConversationAttachment).where(
             ConversationAttachment.id == attachment_id,

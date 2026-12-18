@@ -490,6 +490,21 @@ def test_conversation_attachments_sync_and_enforce_ownership(client):
         "/v1/conversations/attachments-thread/attachments",
         headers=other_headers,
     ).status_code == 404
+    assert client.delete(
+        "/v1/conversations/attachments-thread/attachments/file-01",
+        headers=other_headers,
+    ).status_code == 200
+    assert client.get(
+        "/v1/conversations/attachments-thread/attachments/file-01",
+        headers=owner_headers,
+    ).status_code == 200
+
+    invalid_name = dict(upload_payload, name="../secrets.txt")
+    assert client.put(
+        "/v1/conversations/attachments-thread/attachments/file-name",
+        headers=owner_headers,
+        json=invalid_name,
+    ).status_code == 422
 
     invalid = dict(upload_payload, content_base64="not-base64")
     assert client.put(
@@ -506,6 +521,25 @@ def test_conversation_attachments_sync_and_enforce_ownership(client):
         "/v1/conversations/attachments-thread/attachments/file-03",
         headers=owner_headers,
         json=too_large,
+    ).status_code == 413
+
+    first_part = dict(upload_payload, content_base64=base64.b64encode(b"a" * (20 * 1024)).decode("ascii"))
+    second_part = dict(upload_payload, content_base64=base64.b64encode(b"b" * (12 * 1024)).decode("ascii"))
+    over_total = dict(upload_payload, content_base64=base64.b64encode(b"c").decode("ascii"))
+    assert client.put(
+        "/v1/conversations/attachments-thread/attachments/file-total-1",
+        headers=owner_headers,
+        json=first_part,
+    ).status_code == 200
+    assert client.put(
+        "/v1/conversations/attachments-thread/attachments/file-total-2",
+        headers=owner_headers,
+        json=second_part,
+    ).status_code == 200
+    assert client.put(
+        "/v1/conversations/attachments-thread/attachments/file-total-3",
+        headers=owner_headers,
+        json=over_total,
     ).status_code == 413
 
     assert client.delete(
