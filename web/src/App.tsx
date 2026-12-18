@@ -436,6 +436,9 @@ async function reloadConflictFromCloud(threadId:string){
  }
  useEffect(()=>{const key=threadStorageKey(auth?.user);if(key){try{localStorage.setItem(key,JSON.stringify(threads));}catch{setNotice("Le stockage local est indisponible. Tes conversations ne seront pas conservées sur cet appareil.");}}},[threads,auth]);
  useEffect(()=>{
+  setPresetStore(items=>({...items,[presetOwnerKey]:loadPromptPresets(presetOwnerKey)}));
+ },[presetOwnerKey]);
+ useEffect(()=>{
   try{for(const [key,items] of Object.entries(presetStore))localStorage.setItem(key,JSON.stringify(items));}
   catch{setNotice("Les presets n'ont pas pu être conservés sur cet appareil.");}
  },[presetStore]);
@@ -720,7 +723,10 @@ async function reloadConflictFromCloud(threadId:string){
     const combinedText=textBlocks.filter(Boolean).join("\n\n");
     return {role:message.role,content:imageBlocks.length?[{type:"text",text:combinedText},...imageBlocks]:combinedText};
    }));
-   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:requestModel,messages:outboundMessages,stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
+   const requestBody=JSON.stringify({model:requestModel,messages:outboundMessages,stream:true,stream_options:{include_usage:true}});
+   if(requestBody.length>110000)throw new Error("Cette conversation approche la limite de taille Cloud. Exporte-la puis démarre un nouveau fil ou retire des pièces jointes.");
+   if(outboundMessages.length>100)throw new Error("Cette conversation contient trop de messages pour une seule requête. Démarre un nouveau fil.");
+   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:requestBody,signal:controller.signal});
    requestTimeout=window.setTimeout(()=>{requestTimedOut=true;controller.abort();},120000);
    let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
    if(!response.ok){
