@@ -37,7 +37,7 @@ function AttachmentCards({items,onRemove}:{items:ChatAttachment[];onRemove?:(id:
  if(!items.length)return null;
  return <div className="attachment-list">{items.map(item=><div className={"attachment-card attachment-"+item.status} key={item.id}>
   <FileText size={15}/><div className="attachment-card-copy"><b title={item.name}>{item.name}</b><small>{item.extension.toUpperCase()} · {formatBytes(item.size)} · {item.status==="ready"?"Prête":item.status==="reading"?"Lecture…":"Échec"}</small></div>
-  {onRemove&&<button type="button" onClick={()=>onRemove(item.id)} aria-label={"Retirer "+item.name}><X size={13}/></button>}
+  {onRemove&&<button type="button" disabled={item.status==="reading"} onClick={()=>onRemove(item.id)} aria-label={"Retirer "+item.name}><X size={13}/></button>}
  </div>)}</div>;
 }
 const LUPUS_SYSTEM_PROMPT = "Tu es LUPUS, l'agent de travail de ZeroCode, conçu par H@CKERBOY.\nTu tutoies toujours l’utilisateur en français. Tu es distinct de ZeroCode Chat : tu exécutes des missions sur le dossier de projet explicitement ouvert par l'utilisateur dans son navigateur.\nCommence par explorer le projet avec list_files, read_file et search_files avant de proposer un changement. Pour modifier un fichier, utilise write_file : l'interface demandera une confirmation explicite à l'utilisateur avant toute écriture. N'essaie jamais de contourner cette confirmation.\nTravaille par petites étapes, relis les fichiers après modification et distingue clairement ce que tu as lu, écrit et ce que tu n'as pas pu vérifier.\nTu n'as PAS accès au terminal, au système de fichiers hors du dossier choisi, au réseau local, ni aux secrets (.env, clés, identifiants, .git, node_modules). Ne prétends jamais avoir lancé un test, une commande ou un déploiement.\nSi aucun dossier n'est ouvert, demande à l'utilisateur d'en ouvrir un via le bouton de l'interface.\nTu es LUPUS, l'agent ZeroCode. Le moteur IA sous-jacent n'est pas ton identité. Réponds dans la langue de l'utilisateur, avec précision et initiative.";
@@ -121,7 +121,7 @@ export default function App(){
  const [searchOpen,setSearchOpen]=useState(false); const [searchQuery,setSearchQuery]=useState("");
  const [showArchived,setShowArchived]=useState(false); const [threadMenuId,setThreadMenuId]=useState<string|null>(null); const [renamingThreadId,setRenamingThreadId]=useState<string|null>(null); const [renameDraft,setRenameDraft]=useState("");
  const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState(""); const [modelConfigLoading,setModelConfigLoading]=useState(false); const [exportMenuOpen,setExportMenuOpen]=useState(false); const [lastChatMetrics,setLastChatMetrics]=useState<{latencyMs:number;promptTokens?:number;completionTokens?:number;totalTokens?:number}|null>(null);
- const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null); const attachmentIngestionRef=useRef(false);
+ const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null); const attachmentIngestionRef=useRef(false); const attachmentGenerationRef=useRef(0);
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
  const [chatError,setChatError]=useState("");
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
@@ -129,6 +129,7 @@ export default function App(){
  const current=threads.find(t=>t.id===active)||null;
  const isGuest=auth?.user.role==="guest";
  function discardPendingAttachments(items:ChatAttachment[]=pendingAttachments){
+  attachmentGenerationRef.current++;
   if(!auth||!items.length)return;
   const referenced=new Set(threads.flatMap(thread=>thread.messages.flatMap(message=>message.attachments||[]).map(item=>item.id)));
   const orphaned=items.filter(item=>!referenced.has(item.id)).map(item=>item.id);
@@ -180,6 +181,8 @@ export default function App(){
  }
  async function ingestAttachments(fileList:FileList|null){
   if(!auth||!fileList||attachmentIngestionRef.current)return;
+  const ingestionGeneration=++attachmentGenerationRef.current;
+  const owner=attachmentOwner(auth);
   attachmentIngestionRef.current=true;
   try{
    const files=Array.from(fileList);
@@ -187,6 +190,7 @@ export default function App(){
    let totalCount=retainedAttachments.length+pendingAttachments.length;
    let totalBytes=retainedAttachments.reduce((sum,item)=>sum+item.size,0)+pendingAttachments.reduce((sum,item)=>sum+(item.status==="ready"||item.status==="reading"?item.size:0),0);
    for(const file of files){
+    if(ingestionGeneration!==attachmentGenerationRef.current)break;
     if(totalCount>=MAX_ATTACHMENT_COUNT){setNotice("Limite atteinte : "+MAX_ATTACHMENT_COUNT+" fichiers maximum par conversation.");break;}
     const extension=file.name.includes(".")?file.name.split(".").pop()!.toLowerCase():"";
     if(!SUPPORTED_TEXT_EXTENSIONS.has(extension)){setNotice("Format non pris en charge : "+(extension||file.name)+". Utilise un fichier texte ou code.");continue;}
@@ -198,7 +202,9 @@ export default function App(){
     try{
      const content=await file.text();
      if(content.includes("\u0000"))throw new Error("Ce fichier semble être binaire.");
-     await saveAttachment(attachmentOwner(auth),item.id,new Blob([content],{type:item.mimeType}));
+     if(ingestionGeneration!==attachmentGenerationRef.current)break;
+     await saveAttachment(owner,item.id,new Blob([content],{type:item.mimeType}));
+     if(ingestionGeneration!==attachmentGenerationRef.current){await removeAttachments(owner,[item.id]);break;}
      setPendingAttachments(items=>items.map(existing=>existing.id===item.id?{...existing,status:"ready"}:existing));
     }catch(error){
      setPendingAttachments(items=>items.map(existing=>existing.id===item.id?{...existing,status:"error"}:existing));
