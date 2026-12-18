@@ -197,7 +197,7 @@ export default function App(){
    ].join("\n");
    const payload=format==="markdown"?markdown:JSON.stringify({schema_version:1,exported_at:exportedAt,conversation:exportThread},null,2);
    const mime=format==="markdown"?"text/markdown;charset=utf-8":"application/json;charset=utf-8";
-   const slug=current.title.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"zerocode-conversation";
+   const slug=current.title.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"zerocode-conversation";
    const blob=new Blob([payload],{type:mime});const url=URL.createObjectURL(blob);const anchor=document.createElement("a");
    anchor.href=url;anchor.download=slug+(format==="markdown"?".md":".json");document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
    setExportMenuOpen(false);setNotice(format==="markdown"?"Export Markdown prêt.":"Export JSON prêt.");
