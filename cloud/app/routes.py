@@ -30,8 +30,8 @@ from .models import (
 from .schemas import (
     ChatRequest,
     ClientConfigPatch,
-    ConversationUpsert,
     ConversationAttachmentUpsert,
+    ConversationUpsert,
     GuardrailsPatch,
     LoginIn,
     ModelCreate,
