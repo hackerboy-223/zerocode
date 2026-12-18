@@ -1,4 +1,4 @@
-const DATABASE_NAME = "zerocode-web";
+const DATABASE_NAME = "zerocode-chat-attachments";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "attachments";
 
