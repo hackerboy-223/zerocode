@@ -6,6 +6,7 @@ const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
 type Auth = { base_url:string; access_token:string; refresh_token:string; user:{id?:string; email?:string; role?:string} };
 type Message = { role:"user"|"assistant"; content:string; id:string };
 type Thread = { id:string; title:string; messages:Message[]; updated:number; pinned?:boolean; archived?:boolean };
+type ClientModel = { alias:string; task_types:string[]; supports_tools:boolean; supports_vision:boolean };
 const makeId=()=>Math.random().toString(36).slice(2,10);
 const LUPUS_SYSTEM_PROMPT = "Tu es LUPUS, l'agent de travail de ZeroCode, conçu par H@CKERBOY.\nTu tutoies toujours l’utilisateur en français. Tu es distinct de ZeroCode Chat : tu exécutes des missions sur le dossier de projet explicitement ouvert par l'utilisateur dans son navigateur.\nCommence par explorer le projet avec list_files, read_file et search_files avant de proposer un changement. Pour modifier un fichier, utilise write_file : l'interface demandera une confirmation explicite à l'utilisateur avant toute écriture. N'essaie jamais de contourner cette confirmation.\nTravaille par petites étapes, relis les fichiers après modification et distingue clairement ce que tu as lu, écrit et ce que tu n'as pas pu vérifier.\nTu n'as PAS accès au terminal, au système de fichiers hors du dossier choisi, au réseau local, ni aux secrets (.env, clés, identifiants, .git, node_modules). Ne prétends jamais avoir lancé un test, une commande ou un déploiement.\nSi aucun dossier n'est ouvert, demande à l'utilisateur d'en ouvrir un via le bouton de l'interface.\nTu es LUPUS, l'agent ZeroCode. Le moteur IA sous-jacent n'est pas ton identité. Réponds dans la langue de l'utilisateur, avec précision et initiative.";
 const LUPUS_TOOLS = [
@@ -87,6 +88,7 @@ export default function App(){
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const [searchOpen,setSearchOpen]=useState(false); const [searchQuery,setSearchQuery]=useState("");
  const [showArchived,setShowArchived]=useState(false); const [threadMenuId,setThreadMenuId]=useState<string|null>(null); const [renamingThreadId,setRenamingThreadId]=useState<string|null>(null); const [renameDraft,setRenameDraft]=useState("");
+ const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState("");
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null);
  const chatStageRef=useRef<HTMLElement|null>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true);
  const [chatError,setChatError]=useState("");
@@ -155,6 +157,29 @@ export default function App(){
   if(shouldStickToBottomRef.current)endRef.current?.scrollIntoView({behavior:busy?"auto":"smooth",block:"end"});
  },[current?.messages,busy,lupusMessages,lupusBusy,workspace]);
  useEffect(()=>()=>{chatAbortRef.current?.abort();},[]);
+ useEffect(()=>{
+  if(!auth){setAvailableModels([]);setSelectedModel("auto");return;}
+  let cancelled=false;
+  async function loadClientConfig(){
+   try{
+    let session=auth;
+    const request=()=>fetch(session.base_url+"/v1/client/config",{headers:{"Authorization":"Bearer "+session.access_token,"Accept":"application/json"}});
+    let response=await request();
+    if(response.status===401){session=await refreshToken(session);response=await request();}
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(apiError(data));
+    const models=Array.isArray(data.models)?data.models.filter((item:any)=>item&&typeof item.alias==="string").map((item:any)=>({alias:item.alias,task_types:Array.isArray(item.task_types)?item.task_types:[],supports_tools:Boolean(item.supports_tools),supports_vision:Boolean(item.supports_vision)})): [];
+    if(cancelled)return;
+    setAvailableModels(models);
+    setSelectedModel(current=>current==="auto"||models.some((model:ClientModel)=>model.alias===current)?current:"auto");
+    setModelLoadError("");
+   }catch(error){
+    if(!cancelled)setModelLoadError(error instanceof Error?error.message:"Les modèles ne sont pas disponibles.");
+   }
+  }
+  void loadClientConfig();
+  return()=>{cancelled=true;};
+ },[auth]);
  useEffect(()=>{if(notice){const id=setTimeout(()=>setNotice(""),3600);return()=>clearTimeout(id);}},[notice]);
  useEffect(()=>{
   const handleShortcuts=(event:globalThis.KeyboardEvent)=>{
@@ -167,7 +192,7 @@ export default function App(){
    }else if(modifier&&event.key==="/"){
     event.preventDefault();inputRef.current?.focus();
    }else if(event.key==="Escape"){
-    setSearchOpen(false);setSearchQuery("");
+    setSearchOpen(false);setSearchQuery("");setModelMenuOpen(false);
     setMobileNav(false);
    }
   };
@@ -235,7 +260,7 @@ export default function App(){
   setDraft("");setBusy(true);
   try{
    let session=auth;
-   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:history.map(m=>({role:m.role,content:m.content})),stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
+   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:selectedModel,messages:history.map(m=>({role:m.role,content:m.content})),stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
    let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
    if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(apiError(d));}
    if(!response.body)throw new Error("Le flux de réponse n'est pas disponible.");
@@ -359,7 +384,7 @@ export default function App(){
    <div className="sidebar-bottom"><div className="cloud-status"><span className="status-dot"/><span>ZeroCode Cloud</span><span className="status-pill">CONNECTÉ</span></div><button className="profile" onClick={()=>setSettingsOpen(true)}><div className="avatar">{(auth.user.email||"Z").slice(0,1).toUpperCase()}</div><div><b>{isGuest?"Mode invité":auth.user.email||"Mon compte"}</b><small>{isGuest?"Session temporaire":"Compte ZeroCode"}</small></div><Settings2 size={16}/></button></div>
   </aside>
   <main className="main-area">
-   <header className="topbar"><div className="top-left"><button className="icon-btn menu-toggle" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><span className="breadcrumb">ZeroCode</span><span className="crumb-sep">/</span><span className="crumb-current">{workspace==="lupus"?"LUPUS Agent":current?.title||"Chat"}</span></div><div className="top-actions">{isGuest&&<div className="guest-chip"><span/> INVITÉ · SESSION TEMPORAIRE</div>}<div className="model-chip"><span/> Auto <ChevronDown size={13}/></div><button className="icon-btn" aria-label="Aide" onClick={()=>setNotice("ZeroCode Studio · Agent IA polyvalent")}><CircleHelp size={17}/></button><button className="icon-btn" aria-label="Paramètres" onClick={()=>setSettingsOpen(true)}><Settings2 size={17}/></button></div></header>
+   <header className="topbar"><div className="top-left"><button className="icon-btn menu-toggle" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><span className="breadcrumb">ZeroCode</span><span className="crumb-sep">/</span><span className="crumb-current">{workspace==="lupus"?"LUPUS Agent":current?.title||"Chat"}</span></div><div className="top-actions">{isGuest&&<div className="guest-chip"><span/> INVITÉ · SESSION TEMPORAIRE</div>}<div className="model-picker"><button type="button" className="model-chip" aria-haspopup="menu" aria-expanded={modelMenuOpen} onClick={()=>setModelMenuOpen(value=>!value)}><span/> {selectedModel==="auto"?"Auto":selectedModel} <ChevronDown size={13}/></button>{modelMenuOpen&&<div className="model-menu" role="menu"><button type="button" role="menuitem" className={selectedModel==="auto"?"selected":""} onClick={()=>{setSelectedModel("auto");setModelMenuOpen(false);}}>Auto <small>Routage automatique</small></button>{availableModels.map(model=><button type="button" role="menuitem" key={model.alias} className={selectedModel===model.alias?"selected":""} onClick={()=>{setSelectedModel(model.alias);setModelMenuOpen(false);}}>{model.alias}<small>{[model.supports_tools?"Outils":null,model.supports_vision?"Vision":null].filter(Boolean).join(" · ")||"Modèle disponible"}</small></button>)}{modelLoadError&&<p role="status">Liste indisponible. Auto reste utilisable.</p>}{!availableModels.length&&!modelLoadError&&<p role="status">Chargement des modèles…</p>}</div>}</div><button className="icon-btn" aria-label="Aide" onClick={()=>setNotice("ZeroCode Studio · Agent IA polyvalent")}><CircleHelp size={17}/></button><button className="icon-btn" aria-label="Paramètres" onClick={()=>setSettingsOpen(true)}><Settings2 size={17}/></button></div></header>
    {workspace==="chat"?<>
     <section className="chat-stage" ref={chatStageRef} onScroll={handleChatScroll}>{!current||current.messages.length===0?<div className="welcome welcome-chat"><div className="welcome-symbol"><MessageSquare size={21}/></div><div className="welcome-eyebrow">ZEROCode <span className="welcome-divider"/> AGENT IA POLYVALENT</div><h1>Tu as une question ?<br/><em>On avance ensemble.</em></h1><p>Comprendre, apprendre, écrire, analyser, planifier ou développer : décris simplement ce dont tu as besoin.</p><div className="suggestions">{starter.map(({icon:Icon,title,prompt})=><button className="suggestion" key={title} onClick={()=>void send(prompt)}><span><Icon size={17}/></span><b>{title}</b><ArrowRight size={15}/></button>)}</div><div className="welcome-foot"><span className="welcome-foot-line"/>Pour les missions qui demandent de passer à l'action, ouvre <button onClick={()=>setWorkspace("lupus")}>LUPUS <ArrowRight size={12}/></button></div></div>:<div className="conversation">{current.messages.map(m=><article className={"message "+m.role} key={m.id}><div className="message-avatar">{m.role==="assistant"?<MessageSquare size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"ZeroCode":"Toi"}</div><div className="message-content"><MarkdownRenderer content={m.content}/></div><div className="message-actions"><button type="button" onClick={()=>void copyMessage(m.content)} aria-label="Copier le message"><Clipboard size={13}/> Copier</button>{workspace==="chat"&&m.role==="user"&&<button type="button" disabled={busy} onClick={()=>beginEdit(m)} aria-label="Modifier le message"><Pencil size={13}/> Modifier</button>}{workspace==="chat"&&m.role==="assistant"&&<button type="button" disabled={busy} onClick={()=>regenerateAnswer(m.id)} aria-label="Régénérer la réponse"><RefreshCw size={13}/> Régénérer</button>}{workspace==="chat"&&<button type="button" disabled={busy} onClick={()=>deleteMessage(m.id)} aria-label="Supprimer le message"><Trash2 size={13}/> Supprimer</button>}</div></div></article>)}{busy&&<div className="thinking"><span/><span/><span/> ZeroCode réfléchit…</div>}<div ref={endRef}/></div>}{chatError&&<div className="chat-error" role="alert"><div><b>Impossible de terminer la réponse</b><p>{chatError}</p></div><button type="button" onClick={()=>setChatError("")} aria-label="Fermer le message d’erreur"><X size={15}/></button></div>}</section>
     <div className="composer-wrap"><div className="composer">{editingMessageId&&<div className="edit-mode"><span>Modification du message</span><button type="button" onClick={()=>{setEditingMessageId(null);setDraft("");}}>Annuler</button></div>}<textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Écris ce que tu as en tête…" rows={1}/><div className="composer-bottom"><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour envoyer <i>·</i> Maj + Entrée pour une nouvelle ligne</div>{busy?<button className="send-btn stop-btn" type="button" onClick={()=>{chatAbortRef.current?.abort();setNotice("Génération arrêtée. Le texte reçu est conservé.");}} aria-label="Arrêter la réponse" title="Arrêter la réponse"><Square size={14}/></button>:<button className="send-btn" disabled={!draft.trim()} onClick={()=>void send()} aria-label="Envoyer"><ArrowUp size={18}/></button>}</div></div><div className="composer-note"><ShieldCheck size={12}/> ZeroCode Chat · Une conversation, sans pression.</div></div>
