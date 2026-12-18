@@ -498,6 +498,10 @@ def test_conversation_attachments_sync_and_enforce_ownership(client):
         "/v1/conversations/attachments-thread/attachments/file-01",
         headers=owner_headers,
     ).status_code == 200
+    assert client.delete(
+        "/v1/conversations/attachments-thread/attachments/file-01",
+        headers=owner_headers,
+    ).status_code == 200
 
     invalid_name = dict(upload_payload, name="../secrets.txt")
     assert client.put(
