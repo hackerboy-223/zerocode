@@ -260,3 +260,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
 .export-menu{position:absolute;z-index:15;top:calc(100% + 7px);right:0;width:182px;padding:5px;border:1px solid #ffffff20;border-radius:9px;background:#191c20;box-shadow:0 14px 35px #000b}
 .export-menu button{width:100%;min-height:34px;padding:7px 9px;border:0;border-radius:6px;background:transparent;color:#d4d4d8;text-align:left;font-size:10px}
 .export-menu button:hover{background:#ffffff0c;color:#fff}
+
+.chat-metrics{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#858b95;font-size:9px;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.chat-metrics{display:none}}
