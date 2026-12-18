@@ -1,7 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import MarkdownRenderer from "./components/MarkdownRenderer";
 import { Virtuoso, type Components, type VirtuosoHandle } from "react-virtuoso";
-import { Activity, Archive, ArrowRight, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Clipboard, Code2, Command, Download, FileText, FolderOpen, Lightbulb, Menu, MessageSquare, MessageSquarePlus, MoreHorizontal, Pencil, Pin, Plus, RefreshCw, Search, Settings2, ShieldCheck, Square, SquarePen, Trash2, Workflow, X, XCircle } from "lucide-react";
+import { Activity, Archive, ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Clipboard, Code2, Command, Download, FileText, FolderOpen, Lightbulb, Menu, MessageSquare, MessageSquarePlus, MoreHorizontal, Pencil, Pin, Plus, RefreshCw, Search, Settings2, ShieldCheck, Square, SquarePen, Trash2, Workflow, X, XCircle } from "lucide-react";
 
 const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
 type Auth = { base_url:string; access_token:string; refresh_token:string; user:{id?:string; email?:string; role?:string} };
@@ -96,7 +96,7 @@ export default function App(){
  const [showArchived,setShowArchived]=useState(false); const [threadMenuId,setThreadMenuId]=useState<string|null>(null); const [renamingThreadId,setRenamingThreadId]=useState<string|null>(null); const [renameDraft,setRenameDraft]=useState("");
  const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState(""); const [modelConfigLoading,setModelConfigLoading]=useState(false); const [exportMenuOpen,setExportMenuOpen]=useState(false); const [lastChatMetrics,setLastChatMetrics]=useState<{latencyMs:number;promptTokens?:number;completionTokens?:number;totalTokens?:number}|null>(null);
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null);
- const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true);
+ const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
  const [chatError,setChatError]=useState("");
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
  const current=threads.find(t=>t.id===active)||null;
@@ -263,7 +263,8 @@ export default function App(){
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Session expirée. Reconnecte-toi.");
   const n={...a,access_token:d.access_token,refresh_token:d.refresh_token,user:d.user||a.user};if(a.user.role!=="guest")sessionStorage.setItem("zc.web.auth",JSON.stringify(n));setAuth(n);return n;
  }
- function newThread(){const t:Thread={id:makeId(),title:"Nouvelle conversation",messages:[],updated:Date.now()};shouldStickToBottomRef.current=true;setThreads(p=>[t,...p]);setActive(t.id);setMobileNav(false);setTimeout(()=>inputRef.current?.focus(),60);}
+ function newThread(){const t:Thread={id:makeId(),title:"Nouvelle conversation",messages:[],updated:Date.now()};shouldStickToBottomRef.current=true;setIsAtBottom(true);setThreads(p=>[t,...p]);setActive(t.id);setMobileNav(false);setTimeout(()=>inputRef.current?.focus(),60);}
+ function jumpToBottom(){shouldStickToBottomRef.current=true;setIsAtBottom(true);virtuosoRef.current?.autoscrollToBottom();}
  async function send(text=draft, options:{history?:Message[]}={}){
   const prompt=text.trim();if(!prompt||busy||!auth)return;
   let thread=current;if(!thread){thread={id:makeId(),title:prompt.slice(0,42),messages:[],updated:Date.now()};setThreads(p=>[thread!,...p]);setActive(thread.id);}
@@ -423,13 +424,13 @@ export default function App(){
   initialTopMostItemIndex={{index:Math.max(0,current.messages.length-1),align:"end"}}
   alignToBottom
   atBottomThreshold={100}
-  atBottomStateChange={atBottom=>{shouldStickToBottomRef.current=atBottom;}}
+  atBottomStateChange={atBottom=>{shouldStickToBottomRef.current=atBottom;setIsAtBottom(atBottom);}}
   followOutput={atBottom=>atBottom?"auto":false}
   increaseViewportBy={{top:500,bottom:700}}
   context={{busy}}
   components={chatVirtuosoComponents}
   itemContent={(_,m)=><div className="virtual-item"><article className={"message "+m.role}><div className="message-avatar">{m.role==="assistant"?<MessageSquare size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"ZeroCode":"Toi"}</div><div className="message-content"><MarkdownRenderer content={m.content}/></div><div className="message-actions"><button type="button" onClick={()=>void copyMessage(m.content)} aria-label="Copier le message"><Clipboard size={13}/> Copier</button>{m.role==="user"&&<button type="button" disabled={busy} onClick={()=>beginEdit(m)} aria-label="Modifier le message"><Pencil size={13}/> Modifier</button>}{m.role==="assistant"&&<button type="button" disabled={busy} onClick={()=>regenerateAnswer(m.id)} aria-label="Régénérer la réponse"><RefreshCw size={13}/> Régénérer</button>}<button type="button" disabled={busy} onClick={()=>deleteMessage(m.id)} aria-label="Supprimer le message"><Trash2 size={13}/> Supprimer</button></div></div></article></div>}
- /></div>}{chatError&&<div className="chat-error" role="alert"><div><b>Impossible de terminer la réponse</b><p>{chatError}</p></div><button type="button" onClick={()=>setChatError("")} aria-label="Fermer le message d’erreur"><X size={15}/></button></div>}</section>
+ />}{!isAtBottom&&<button type="button" className="scroll-bottom" onClick={jumpToBottom}><ArrowDown size={14}/> Revenir en bas</button>}</div>}{chatError&&<div className="chat-error" role="alert"><div><b>Impossible de terminer la réponse</b><p>{chatError}</p></div><button type="button" onClick={()=>setChatError("")} aria-label="Fermer le message d’erreur"><X size={15}/></button></div>}</section>
     <div className="composer-wrap"><div className="composer">{editingMessageId&&<div className="edit-mode"><span>Modification du message</span><button type="button" onClick={()=>{setEditingMessageId(null);setDraft("");}}>Annuler</button></div>}<textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Écris ce que tu as en tête…" rows={1}/><div className="composer-bottom"><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour envoyer <i>·</i> Maj + Entrée pour une nouvelle ligne</div>{busy?<button className="send-btn stop-btn" type="button" onClick={()=>{chatAbortRef.current?.abort();setNotice("Génération arrêtée. Le texte reçu est conservé.");}} aria-label="Arrêter la réponse" title="Arrêter la réponse"><Square size={14}/></button>:<button className="send-btn" disabled={!draft.trim()} onClick={()=>void send()} aria-label="Envoyer"><ArrowUp size={18}/></button>}</div></div><div className="composer-note"><ShieldCheck size={12}/> ZeroCode Chat · Une conversation, sans pression.</div></div>
    </>:<>
     <section className="agent-stage">
