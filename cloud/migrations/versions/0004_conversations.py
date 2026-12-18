@@ -27,6 +27,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.create_index("ix_conversations_updated_at", "conversations", ["updated_at"])
+    op.create_index("ix_conversations_user_id", "conversations", ["user_id"])
 
 
 def downgrade() -> None:

@@ -6,6 +6,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
 from .config import get_settings
@@ -311,7 +312,14 @@ def upsert_conversation(
         item.archived = payload.archived
         item.version += 1
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Conversation was created or changed on another device",
+        ) from None
     db.refresh(item)
     return {
         "id": item.id,
