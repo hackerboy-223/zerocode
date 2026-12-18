@@ -113,7 +113,7 @@ async function compressImage(file: File, extension: string): Promise<IngestedLoc
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext("2d", { alpha: false });
+    const context = canvas.getContext("2d", { alpha: true });
     if (!context) throw new Error("Impossible de préparer l'image.");
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
