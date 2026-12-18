@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
 
@@ -157,3 +157,10 @@ class ConversationUpsert(BaseModel):
             if not isinstance(message.get("content"), str) or len(message["content"]) > 120_000:
                 raise ValueError("Conversation message content is invalid or too large")
         return values
+
+
+class ConversationAttachmentUpsert(BaseModel):
+    name: str = Field(min_length=1, max_length=180)
+    mime_type: Literal["text/plain", "image/webp"]
+    kind: Literal["text", "pdf", "image"]
+    content_base64: str = Field(min_length=1, max_length=90_000)
