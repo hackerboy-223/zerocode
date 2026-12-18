@@ -36,6 +36,24 @@ function openDatabase(): Promise<IDBDatabase> {
   return databasePromise!;
 }
 
+export async function clearGuestAttachments(): Promise<void> {
+  const database = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(STORE_NAME, "readwrite");
+    const request = transaction.objectStore(STORE_NAME).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      if (typeof cursor.key === "string" && cursor.key.startsWith("guest:")) cursor.delete();
+      cursor.continue();
+    };
+    request.onerror = () => reject(request.error ?? new Error("Impossible de nettoyer les anciens fichiers invités."));
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error ?? new Error("Impossible de nettoyer les anciens fichiers invités."));
+    transaction.onabort = () => reject(transaction.error ?? new Error("Nettoyage des anciens fichiers invités annulé."));
+  });
+}
+
 export async function saveAttachment(owner: string, id: string, content: Blob): Promise<void> {
   if (isGuestOwner(owner)) {
     guestAttachments.set(owner + ":" + id, content);
