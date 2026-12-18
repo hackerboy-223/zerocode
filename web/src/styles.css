@@ -372,3 +372,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
 .preset-save-form button{min-height:32px;border:1px solid #ffffff20;border-radius:7px;background:#e4e4e7;color:#111318;font-size:10px;font-weight:650}
 .preset-save-form button:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:760px){.preset-toggle{height:36px;padding:0 8px}.preset-panel{left:10px;width:calc(100% - 20px)}}
+
+/* Anchor reusable prompt panel to the chat composer. */
+.composer{position:relative}
