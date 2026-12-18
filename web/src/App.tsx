@@ -2,6 +2,7 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import MarkdownRenderer from "./components/MarkdownRenderer";
 import { readAttachment, removeAttachments, saveAttachment } from "./services/attachment-store";
 import { imageBlobToDataUrl, ingestLocalFile } from "./services/file-ingestion";
+import { base64ToBlob, blobToBase64 } from "./services/attachment-transfer";
 import { Virtuoso, type Components, type VirtuosoHandle } from "react-virtuoso";
 import { Activity, Archive, ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Clipboard, Code2, Command, Download, FileText, FolderOpen, Lightbulb, Menu, MessageSquare, MessageSquarePlus, MoreHorizontal, Paperclip, Pencil, Pin, Plus, RefreshCw, Search, Settings2, ShieldCheck, Square, SquarePen, Trash2, Workflow, X, XCircle } from "lucide-react";
 
@@ -125,7 +126,7 @@ export default function App(){
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
  const [chatError,setChatError]=useState(""); const [cloudSyncReady,setCloudSyncReady]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState<"local"|"loading"|"synced"|"syncing"|"offline"|"conflict">("local");
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
- const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set());
+ const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const pushedAttachmentRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set());
  const current=threads.find(t=>t.id===active)||null;
  const isGuest=auth?.user.role==="guest";
  function discardPendingAttachments(items:ChatAttachment[]=pendingAttachments){
@@ -134,6 +135,55 @@ export default function App(){
   const referenced=new Set(threads.flatMap(thread=>thread.messages.flatMap(message=>message.attachments||[]).map(item=>item.id)));
   const orphaned=items.filter(item=>!referenced.has(item.id)).map(item=>item.id);
   if(orphaned.length)void removeAttachments(attachmentOwner(auth),orphaned).catch(()=>setNotice("Certains fichiers temporaires n’ont pas pu être nettoyés."));
+ }
+async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Promise<Blob|null>{
+  const activeAuth=auth;
+  if(!activeAuth)return null;
+  const owner=attachmentOwner(activeAuth);
+  const local=await readAttachment(owner,attachment.id).catch(()=>null);
+  if(local)return local;
+  if(activeAuth.user.role==="guest")return null;
+  try{
+   let session=activeAuth;
+   const request=()=>fetch(session.base_url+"/v1/conversations/"+encodeURIComponent(threadId)+"/attachments/"+encodeURIComponent(attachment.id),{
+    headers:{"Authorization":"Bearer "+session.access_token,"Accept":"application/json"}
+   });
+   let response=await request();
+   if(response.status===401){session=await refreshToken(session);response=await request();}
+   if(!response.ok)return null;
+   const data=await response.json();
+   if(typeof data.content_base64!=="string"||typeof data.mime_type!=="string")return null;
+   const blob=base64ToBlob(data.content_base64,data.mime_type);
+   await saveAttachment(owner,attachment.id,blob);
+   setThreads(items=>items.map(thread=>thread.id===threadId?{
+    ...thread,messages:thread.messages.map(message=>({
+     ...message,
+     attachments:message.attachments?.map(item=>item.id===attachment.id?{
+      ...item,status:"ready",unavailable:false,kind:data.kind||item.kind,mimeType:data.mime_type,size:blob.size
+     }:item)
+    }))
+   }:thread));
+   return blob;
+  }catch{
+   setCloudSyncStatus("offline");
+   return null;
+  }
+ }
+ async function deleteCloudAttachment(threadId:string,attachmentId:string){
+  if(!auth||auth.user.role==="guest")return;
+  try{
+   let session=auth;
+   const request=()=>fetch(session.base_url+"/v1/conversations/"+encodeURIComponent(threadId)+"/attachments/"+encodeURIComponent(attachmentId),{
+    method:"DELETE",headers:{"Authorization":"Bearer "+session.access_token}
+   });
+   let response=await request();
+   if(response.status===401){session=await refreshToken(session);response=await request();}
+   if(!response.ok&&response.status!==404)throw new Error("delete failed");
+   pushedAttachmentRef.current.delete(threadId+":"+attachmentId);
+  }catch{
+   setCloudSyncStatus("offline");
+   setNotice("Le fichier a été retiré localement, mais son nettoyage Cloud n’a pas abouti.");
+  }
  }
  function startThreadMetadata(thread:Thread){
   setMetadataThreadId(thread.id);setFolderDraft(thread.folder||"");setTagsDraft((thread.tags||[]).join(", "));setThreadMenuId(null);
