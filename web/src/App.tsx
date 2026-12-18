@@ -481,10 +481,12 @@ async function reloadConflictFromCloud(threadId:string){
      pushedConversationRef.current.delete(thread.id);
      for(const message of thread.messages){
       const attachmentIds=(message.attachments||[]).map(item=>item.id);
-      if(attachmentIds.length)void removeAttachments(attachmentOwner(auth),attachmentIds).catch(()=>{});
+      if(attachmentIds.length)void removeAttachments(attachmentOwner(session),attachmentIds).catch(()=>{});
      }
      setSyncConflicts(items=>{const next={...items};delete next[thread.id];return next;});
     }
+    if(deletedRemotely.some(thread=>thread.id===active))setActive(null);
+    if(deletedRemotely.length)setNotice("Des conversations supprimées sur un autre appareil ont été retirées de cet historique.");
     setThreads(local=>{
      const localById=new Map(local.map(thread=>[thread.id,thread]));
      const merged=remoteThreads.map(remote=>{
