@@ -27,11 +27,8 @@ const MAX_TEXT_TOTAL_BYTES = 32 * 1024;
 const MAX_IMAGE_TOTAL_BYTES = 48 * 1024;
 function attachmentOwner(auth:Auth):string {
  const identity=String(auth.user.id||auth.user.email||"").trim().toLowerCase();
- if(identity)return "account:"+encodeURIComponent(identity);
- const sessionKey="zc.web.guest.attachment-owner";
- let guestOwner=sessionStorage.getItem(sessionKey);
- if(!guestOwner){guestOwner=makeId();sessionStorage.setItem(sessionKey,guestOwner);}
- return "guest:"+guestOwner;
+ if(!identity)throw new Error("Identité de session indisponible.");
+ return (auth.user.role==="guest"?"guest:":"account:")+encodeURIComponent(identity);
 }
 function formatTokenCount(value:number):string { return new Intl.NumberFormat("fr-FR",{notation:"compact",maximumFractionDigits:1}).format(value); }
 function formatBytes(bytes:number):string {
@@ -119,11 +116,10 @@ function promptPresetStorageKey(user:Auth["user"]|null|undefined,workspace:"chat
   const identity=String(user.id||user.email||"").trim().toLowerCase();
   return "zc.web.presets:"+encodeURIComponent(identity||"account")+suffix;
  }
- let guestId=sessionStorage.getItem("zc.web.guest-presets");
- if(!guestId){guestId=Math.random().toString(36).slice(2,10);sessionStorage.setItem("zc.web.guest-presets",guestId);}
- return "zc.web.presets:guest:"+guestId+suffix;
+ return "zc.web.presets:guest"+suffix;
 }
 function loadPromptPresets(key:string):PromptPreset[]{
+ if(key.startsWith("zc.web.presets:guest"))return [];
  try{
   const value=JSON.parse(localStorage.getItem(key)||"[]");
   return Array.isArray(value)?value.filter(item=>item&&typeof item.id==="string"&&typeof item.title==="string"&&typeof item.prompt==="string"&&item.prompt.length<=12000).slice(0,30):[];
@@ -450,8 +446,12 @@ async function reloadConflictFromCloud(threadId:string){
   setPresetStore(items=>({...items,[presetOwnerKey]:loadPromptPresets(presetOwnerKey)}));
  },[presetOwnerKey]);
  useEffect(()=>{
-  try{for(const [key,items] of Object.entries(presetStore))localStorage.setItem(key,JSON.stringify(items));}
-  catch{setNotice("Les presets n'ont pas pu être conservés sur cet appareil.");}
+  try{
+   for(const [key,items] of Object.entries(presetStore)){
+    if(key.startsWith("zc.web.presets:guest"))continue;
+    localStorage.setItem(key,JSON.stringify(items));
+   }
+  }catch{setNotice("Les presets n'ont pas pu être conservés sur cet appareil.");}
  },[presetStore]);
  useEffect(()=>{
   let cancelled=false;
@@ -697,7 +697,14 @@ async function reloadConflictFromCloud(threadId:string){
    sessionStorage.setItem("zc.web.auth",JSON.stringify(next));setThreads(loadThreadsFor(next.user));setActive(null);authRef.current=next;setAuth(next);setPassword("");
   }catch(err){setAuthError(err instanceof Error?err.message:"Connexion impossible.");}finally{setAuthBusy(false);}
  }
- function logout(){authRef.current=null;discardPendingAttachments();chatAbortRef.current?.abort();chatAbortRef.current=null;lupusAbortRef.current?.abort();lupusAbortRef.current=null;approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);setChatError("");setPendingAttachments([]);setEditingMessageId(null);setDraft("");lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);}
+ function logout(){
+  const activeAuth=authRef.current;
+  if(activeAuth?.user.role==="guest"){
+   const ids=threadsRef.current.flatMap(thread=>thread.messages.flatMap(message=>message.attachments||[]).map(item=>item.id));
+   if(ids.length)void removeAttachments(attachmentOwner(activeAuth),ids).catch(()=>setNotice("Certains fichiers temporaires n’ont pas pu être nettoyés."));
+  }
+  authRef.current=null;discardPendingAttachments();chatAbortRef.current?.abort();chatAbortRef.current=null;lupusAbortRef.current?.abort();lupusAbortRef.current=null;approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);setChatError("");setPendingAttachments([]);setEditingMessageId(null);setDraft("");lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);
+ }
  async function refreshToken(a:Auth):Promise<Auth>{
   const token=a.refresh_token;
   const existing=refreshPromisesRef.current.get(token);
