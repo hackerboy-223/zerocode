@@ -271,7 +271,7 @@ async function reloadConflictFromCloud(threadId:string){
   const folder=folderDraft.trim().replace(/\s+/g," ").slice(0,80)||null;
   const rawTags=tagsDraft.split(",").map(tag=>tag.trim().replace(/\s+/g," ")).filter(Boolean);
   if(rawTags.some(tag=>tag.length>32)){setNotice("Chaque tag doit contenir au maximum 32 caractères.");return;}
-  const tags=Array.from(new Set(rawTags)).slice(0,10);
+  const tags=Array.from(new Map(rawTags.map(tag=>[tag.normalize("NFKC").toLowerCase().replace(/ß/g,"ss").replace(/ς/g,"σ"),tag])).values()).slice(0,10);
   if(tagsDraft.split(",").filter(tag=>tag.trim()).length>10){setNotice("Tu peux ajouter jusqu’à 10 tags par conversation.");return;}
   setThreads(items=>items.map(thread=>thread.id===threadId?{...thread,folder,tags,updated:Date.now()}:thread));
   setMetadataThreadId(null);setFolderDraft("");setTagsDraft("");setNotice("Dossier et tags enregistrés.");
@@ -490,17 +490,35 @@ async function reloadConflictFromCloud(threadId:string){
      setCloudSyncStatus("conflict");
      setNotice("Une conversation locale a été supprimée du Cloud sur un autre appareil. Ta copie reste conservée : choisis de la restaurer ou de la supprimer ici.");
     }
-    setThreads(local=>{
-     const localById=new Map(local.map(thread=>[thread.id,thread]));
-     const merged=remoteThreads.map(remote=>{
-      const current=localById.get(remote.id);
-      if(!current)return remote;
-      localById.delete(remote.id);
-      return current.updated>remote.updated?{...current,version:remote.version}:{...remote,messages:current.version===remote.version?current.messages:remote.messages};
-     });
-     return [...merged,...localById.values()].sort((a,b)=>b.updated-a.updated);
+    const versionConflicts:Record<string,number>={};
+    const localById=new Map(localSnapshot.map(thread=>[thread.id,thread]));
+    const merged=remoteThreads.map(remote=>{
+     const current=localById.get(remote.id);
+     if(!current)return remote;
+     localById.delete(remote.id);
+     const localVersion=Number(current.version)||0;
+     const serverVersion=Number(remote.version)||1;
+     if(current.updated>remote.updated){
+      if(localVersion>0&&localVersion!==serverVersion){
+       versionConflicts[current.id]=serverVersion;
+       return current;
+      }
+      return {...current,version:serverVersion};
+     }
+     return {...remote,messages:localVersion===serverVersion?current.messages:remote.messages};
     });
-    setCloudSyncStatus("synced");
+    const conflictVersions:Record<string,number>={};
+    for(const thread of deletedRemotely)conflictVersions[thread.id]=0;
+    Object.assign(conflictVersions,versionConflicts);
+    if(Object.keys(conflictVersions).length){
+     setSyncConflicts(items=>({...items,...conflictVersions}));
+     setCloudSyncStatus("conflict");
+     setNotice(Object.keys(versionConflicts).length
+      ?"Des conversations ont été modifiées sur un autre appareil. Ouvre l’état de synchronisation pour choisir la version à conserver."
+      :"Une conversation locale a été supprimée du Cloud sur un autre appareil. Ta copie reste conservée : choisis de la restaurer ou de la supprimer ici.");
+    }
+    setThreads([...merged,...localById.values()].sort((a,b)=>b.updated-a.updated));
+    setCloudSyncStatus(Object.keys(conflictVersions).length?"conflict":"synced");
    }catch(error){
     if(!cancelled){setCloudSyncStatus("offline");setNotice("Synchronisation indisponible. Tes conversations locales sont conservées.");}
    }finally{
@@ -515,13 +533,13 @@ async function reloadConflictFromCloud(threadId:string){
   let cancelled=false;
   let retryTimer:ReturnType<typeof window.setTimeout>|undefined;
   const timer=window.setTimeout(async()=>{
-   let hasConflict=false;
+   let hasConflict=Object.keys(syncConflicts).length>0;
    let hasSyncError=false;
-   setCloudSyncStatus("syncing");
+   setCloudSyncStatus(hasConflict?"conflict":"syncing");
    let activeSession=auth;
    for(const thread of [...threads]){
     if(cancelled)break;
-    if(deletedConversationRef.current.has(thread.id)||!thread.messages.length)continue;
+    if(syncConflicts[thread.id]!==undefined||deletedConversationRef.current.has(thread.id)||!thread.messages.length)continue;
     const digest=String(thread.updated)+":"+String(thread.version||0);
     if(pushedConversationRef.current.get(thread.id)!==digest){
      try{
@@ -594,7 +612,7 @@ async function reloadConflictFromCloud(threadId:string){
    window.clearTimeout(timer);
    if(retryTimer!==undefined)window.clearTimeout(retryTimer);
   };
- },[threads,auth,cloudSyncReady,syncRetryTick]);
+ },[threads,auth,cloudSyncReady,syncRetryTick,syncConflicts]);
 
  useEffect(()=>{
   if(workspace==="lupus"){endRef.current?.scrollIntoView({behavior:"smooth",block:"end"});return;}
