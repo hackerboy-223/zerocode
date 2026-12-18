@@ -171,7 +171,7 @@ async function reloadConflictFromCloud(threadId:string){
    const payload=await response.json().catch(()=>[]);
    if(!response.ok)throw new Error(apiError(payload));
    const remote=(Array.isArray(payload)?payload:[]).find((item:any)=>item?.id===threadId);
-   if(!remote)throw new Error("Cette conversation a été supprimée du Cloud. Choisis « Garder ma version » pour la restaurer.");
+   if(!remote){setNotice("Cette conversation a été supprimée du Cloud. Choisis « Garder ma version » pour la restaurer, ou supprime-la de cet appareil.");return;}
    const restored:Thread={
     id:remote.id,title:String(remote.title||"Nouvelle conversation"),
     messages:(remote.messages||[]).map((message:any)=>({...message,attachments:Array.isArray(message.attachments)?message.attachments.map((attachment:any)=>({...attachment,status:"error",unavailable:true})):undefined})),
@@ -476,17 +476,15 @@ async function reloadConflictFromCloud(threadId:string){
     const localSnapshot=threadsRef.current;
     const remoteIds=new Set(remoteThreads.map(thread=>thread.id));
     const deletedRemotely=localSnapshot.filter(thread=>Boolean(thread.version)&&!remoteIds.has(thread.id));
-    for(const thread of deletedRemotely){
-     deletedConversationRef.current.add(thread.id);
-     pushedConversationRef.current.delete(thread.id);
-     for(const message of thread.messages){
-      const attachmentIds=(message.attachments||[]).map(item=>item.id);
-      if(attachmentIds.length)void removeAttachments(attachmentOwner(session),attachmentIds).catch(()=>{});
-     }
-     setSyncConflicts(items=>{const next={...items};delete next[thread.id];return next;});
+    if(deletedRemotely.length){
+     setSyncConflicts(items=>{
+      const next={...items};
+      for(const thread of deletedRemotely)next[thread.id]=0;
+      return next;
+     });
+     setCloudSyncStatus("conflict");
+     setNotice("Une conversation locale a été supprimée du Cloud sur un autre appareil. Ta copie reste conservée : choisis de la restaurer ou de la supprimer ici.");
     }
-    if(deletedRemotely.some(thread=>thread.id===active))setActive(null);
-    if(deletedRemotely.length)setNotice("Des conversations supprimées sur un autre appareil ont été retirées de cet historique.");
     setThreads(local=>{
      const localById=new Map(local.map(thread=>[thread.id,thread]));
      const merged=remoteThreads.map(remote=>{
@@ -495,8 +493,7 @@ async function reloadConflictFromCloud(threadId:string){
       localById.delete(remote.id);
       return current.updated>remote.updated?{...current,version:remote.version}:{...remote,messages:current.version===remote.version?current.messages:remote.messages};
      });
-     const unsyncedLocal=[...localById.values()].filter(thread=>!thread.version);
-     return [...merged,...unsyncedLocal].sort((a,b)=>b.updated-a.updated);
+     return [...merged,...localById.values()].sort((a,b)=>b.updated-a.updated);
     });
     setCloudSyncStatus("synced");
    }catch(error){
