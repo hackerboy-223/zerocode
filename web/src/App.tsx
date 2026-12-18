@@ -121,7 +121,7 @@ export default function App(){
  const [searchOpen,setSearchOpen]=useState(false); const [searchQuery,setSearchQuery]=useState("");
  const [showArchived,setShowArchived]=useState(false); const [threadMenuId,setThreadMenuId]=useState<string|null>(null); const [renamingThreadId,setRenamingThreadId]=useState<string|null>(null); const [renameDraft,setRenameDraft]=useState("");
  const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState(""); const [modelConfigLoading,setModelConfigLoading]=useState(false); const [exportMenuOpen,setExportMenuOpen]=useState(false); const [lastChatMetrics,setLastChatMetrics]=useState<{latencyMs:number;promptTokens?:number;completionTokens?:number;totalTokens?:number}|null>(null);
- const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null);
+ const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null); const attachmentIngestionRef=useRef(false);
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
  const [chatError,setChatError]=useState("");
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
@@ -178,31 +178,37 @@ export default function App(){
   setExportMenuOpen(false);setNotice(format==="markdown"?"Export Markdown prêt.":"Export JSON prêt.");
  }
  async function ingestAttachments(fileList:FileList|null){
-  if(!auth||!fileList)return;
-  const files=Array.from(fileList);
-  const retainedAttachments=(current?.messages||[]).filter(message=>message.id!==editingMessageId).flatMap(message=>message.attachments||[]);
-  let totalCount=retainedAttachments.length+pendingAttachments.length;
-  let totalBytes=retainedAttachments.reduce((sum,item)=>sum+item.size,0)+pendingAttachments.reduce((sum,item)=>sum+(item.status==="ready"||item.status==="reading"?item.size:0),0);
-  for(const file of files){
-   if(totalCount>=MAX_ATTACHMENT_COUNT){setNotice("Limite atteinte : "+MAX_ATTACHMENT_COUNT+" fichiers maximum par conversation.");break;}
-   const extension=file.name.includes(".")?file.name.split(".").pop()!.toLowerCase():"";
-   if(!SUPPORTED_TEXT_EXTENSIONS.has(extension)){setNotice("Format non pris en charge : "+(extension||file.name)+". Utilise un fichier texte ou code.");continue;}
-   if(file.size===0||file.size>MAX_ATTACHMENT_BYTES){setNotice(file.name+" dépasse la limite de "+formatBytes(MAX_ATTACHMENT_BYTES)+" par fichier.");continue;}
-   if(totalBytes+file.size>MAX_ATTACHMENT_TOTAL_BYTES){setNotice("La taille totale des pièces jointes ne peut pas dépasser "+formatBytes(MAX_ATTACHMENT_TOTAL_BYTES)+".");continue;}
-   totalBytes+=file.size;totalCount++;
-   const item:ChatAttachment={id:makeId(),name:file.name,extension,mimeType:file.type||"text/plain",size:file.size,status:"reading"};
-   setPendingAttachments(items=>[...items,item]);
-   try{
-    const content=await file.text();
-    if(content.includes("\u0000"))throw new Error("Ce fichier semble être binaire.");
-    await saveAttachment(attachmentOwner(auth),item.id,new Blob([content],{type:item.mimeType}));
-    setPendingAttachments(items=>items.map(existing=>existing.id===item.id?{...existing,status:"ready"}:existing));
-   }catch(error){
-    setPendingAttachments(items=>items.map(existing=>existing.id===item.id?{...existing,status:"error"}:existing));
-    setNotice(error instanceof Error?error.message:"Impossible de lire "+file.name+".");
+  if(!auth||!fileList||attachmentIngestionRef.current)return;
+  attachmentIngestionRef.current=true;
+  try{
+   const files=Array.from(fileList);
+   const retainedAttachments=(current?.messages||[]).filter(message=>message.id!==editingMessageId).flatMap(message=>message.attachments||[]);
+   let totalCount=retainedAttachments.length+pendingAttachments.length;
+   let totalBytes=retainedAttachments.reduce((sum,item)=>sum+item.size,0)+pendingAttachments.reduce((sum,item)=>sum+(item.status==="ready"||item.status==="reading"?item.size:0),0);
+   for(const file of files){
+    if(totalCount>=MAX_ATTACHMENT_COUNT){setNotice("Limite atteinte : "+MAX_ATTACHMENT_COUNT+" fichiers maximum par conversation.");break;}
+    const extension=file.name.includes(".")?file.name.split(".").pop()!.toLowerCase():"";
+    if(!SUPPORTED_TEXT_EXTENSIONS.has(extension)){setNotice("Format non pris en charge : "+(extension||file.name)+". Utilise un fichier texte ou code.");continue;}
+    if(file.size===0||file.size>MAX_ATTACHMENT_BYTES){setNotice(file.name+" dépasse la limite de "+formatBytes(MAX_ATTACHMENT_BYTES)+" par fichier.");continue;}
+    if(totalBytes+file.size>MAX_ATTACHMENT_TOTAL_BYTES){setNotice("La taille totale des pièces jointes ne peut pas dépasser "+formatBytes(MAX_ATTACHMENT_TOTAL_BYTES)+".");continue;}
+    totalBytes+=file.size;totalCount++;
+    const item:ChatAttachment={id:makeId(),name:file.name,extension,mimeType:file.type||"text/plain",size:file.size,status:"reading"};
+    setPendingAttachments(items=>[...items,item]);
+    try{
+     const content=await file.text();
+     if(content.includes("\u0000"))throw new Error("Ce fichier semble être binaire.");
+     await saveAttachment(attachmentOwner(auth),item.id,new Blob([content],{type:item.mimeType}));
+     setPendingAttachments(items=>items.map(existing=>existing.id===item.id?{...existing,status:"ready"}:existing));
+    }catch(error){
+     setPendingAttachments(items=>items.map(existing=>existing.id===item.id?{...existing,status:"error"}:existing));
+     setNotice(error instanceof Error?error.message:"Impossible de lire "+file.name+".");
+    }
    }
+  }finally{
+   attachmentIngestionRef.current=false;
   }
  }
+
  function removePendingAttachment(id:string){
   const referenced=threads.some(thread=>thread.messages.some(message=>message.attachments?.some(item=>item.id===id)));
   if(!referenced&&auth)void removeAttachments(attachmentOwner(auth),[id]).catch(()=>setNotice("Le fichier a été retiré, mais son nettoyage local a échoué."));
