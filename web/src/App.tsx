@@ -1,11 +1,14 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import MarkdownRenderer from "./components/MarkdownRenderer";
+import { readAttachment, removeAttachments, saveAttachment } from "./services/attachment-store";
 import { Virtuoso, type Components, type VirtuosoHandle } from "react-virtuoso";
-import { Activity, Archive, ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Clipboard, Code2, Command, Download, FileText, FolderOpen, Lightbulb, Menu, MessageSquare, MessageSquarePlus, MoreHorizontal, Pencil, Pin, Plus, RefreshCw, Search, Settings2, ShieldCheck, Square, SquarePen, Trash2, Workflow, X, XCircle } from "lucide-react";
+import { Activity, Archive, ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Clipboard, Code2, Command, Download, FileText, FolderOpen, Lightbulb, Menu, MessageSquare, MessageSquarePlus, MoreHorizontal, Paperclip, Pencil, Pin, Plus, RefreshCw, Search, Settings2, ShieldCheck, Square, SquarePen, Trash2, Workflow, X, XCircle } from "lucide-react";
 
 const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
 type Auth = { base_url:string; access_token:string; refresh_token:string; user:{id?:string; email?:string; role?:string} };
-type Message = { role:"user"|"assistant"; content:string; id:string };
+type AttachmentStatus = "reading"|"ready"|"error";
+type ChatAttachment = { id:string; name:string; extension:string; mimeType:string; size:number; status:AttachmentStatus };
+type Message = { role:"user"|"assistant"; content:string; id:string; attachments?:ChatAttachment[] };
 type Thread = { id:string; title:string; messages:Message[]; updated:number; pinned?:boolean; archived?:boolean };
 type ClientModel = { alias:string; task_types:string[]; supports_tools:boolean; supports_vision:boolean };
 type ChatListContext = { busy:boolean };
@@ -14,6 +17,29 @@ function ChatVirtuosoFooter({context}:{context:ChatListContext}){
 }
 const chatVirtuosoComponents:Components<Message,ChatListContext>={Footer:ChatVirtuosoFooter};
 const makeId=()=>Math.random().toString(36).slice(2,10);
+const SUPPORTED_TEXT_EXTENSIONS = new Set(["txt","md","mdx","csv","json","js","jsx","ts","tsx","py","html","css","scss","sql","sh","yaml","yml","toml","xml","log","ini"]);
+const MAX_ATTACHMENT_COUNT = 3;
+const MAX_ATTACHMENT_BYTES = 20 * 1024;
+const MAX_ATTACHMENT_TOTAL_BYTES = 48 * 1024;
+function attachmentOwner(auth:Auth):string {
+ const identity=String(auth.user.id||auth.user.email||"").trim().toLowerCase();
+ if(identity)return "account:"+encodeURIComponent(identity);
+ const sessionKey="zc.web.guest.attachment-owner";
+ let guestOwner=sessionStorage.getItem(sessionKey);
+ if(!guestOwner){guestOwner=makeId();sessionStorage.setItem(sessionKey,guestOwner);}
+ return "guest:"+guestOwner;
+}
+function formatBytes(bytes:number):string {
+ if(bytes<1024)return bytes+" o";
+ return (bytes/1024).toFixed(1)+" Ko";
+}
+function AttachmentCards({items,onRemove}:{items:ChatAttachment[];onRemove?:(id:string)=>void}){
+ if(!items.length)return null;
+ return <div className="attachment-list">{items.map(item=><div className={"attachment-card attachment-"+item.status} key={item.id}>
+  <FileText size={15}/><div className="attachment-card-copy"><b title={item.name}>{item.name}</b><small>{item.extension.toUpperCase()} · {formatBytes(item.size)} · {item.status==="ready"?"Prête":item.status==="reading"?"Lecture…":"Échec"}</small></div>
+  {onRemove&&<button type="button" onClick={()=>onRemove(item.id)} aria-label={"Retirer "+item.name}><X size={13}/></button>}
+ </div>)}</div>;
+}
 const LUPUS_SYSTEM_PROMPT = "Tu es LUPUS, l'agent de travail de ZeroCode, conçu par H@CKERBOY.\nTu tutoies toujours l’utilisateur en français. Tu es distinct de ZeroCode Chat : tu exécutes des missions sur le dossier de projet explicitement ouvert par l'utilisateur dans son navigateur.\nCommence par explorer le projet avec list_files, read_file et search_files avant de proposer un changement. Pour modifier un fichier, utilise write_file : l'interface demandera une confirmation explicite à l'utilisateur avant toute écriture. N'essaie jamais de contourner cette confirmation.\nTravaille par petites étapes, relis les fichiers après modification et distingue clairement ce que tu as lu, écrit et ce que tu n'as pas pu vérifier.\nTu n'as PAS accès au terminal, au système de fichiers hors du dossier choisi, au réseau local, ni aux secrets (.env, clés, identifiants, .git, node_modules). Ne prétends jamais avoir lancé un test, une commande ou un déploiement.\nSi aucun dossier n'est ouvert, demande à l'utilisateur d'en ouvrir un via le bouton de l'interface.\nTu es LUPUS, l'agent ZeroCode. Le moteur IA sous-jacent n'est pas ton identité. Réponds dans la langue de l'utilisateur, avec précision et initiative.";
 const LUPUS_TOOLS = [
  {type:"function",function:{name:"list_files",description:"Liste les fichiers du dossier de projet ouvert. Les dossiers sensibles et dépendances sont masqués.",parameters:{type:"object",properties:{path:{type:"string",description:"Dossier relatif à explorer, vide pour la racine."}},additionalProperties:false}}},
@@ -89,13 +115,13 @@ export default function App(){
  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
  const [register,setRegister]=useState(false); const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
  const [threads,setThreads]=useState<Thread[]>(()=>loadThreadsFor(readAuth()?.user));
- const [active,setActive]=useState<string|null>(null); const [draft,setDraft]=useState(""); const [busy,setBusy]=useState(false);
+ const [active,setActive]=useState<string|null>(null); const [draft,setDraft]=useState(""); const [busy,setBusy]=useState(false); const [pendingAttachments,setPendingAttachments]=useState<ChatAttachment[]>([]);
  const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const [searchOpen,setSearchOpen]=useState(false); const [searchQuery,setSearchQuery]=useState("");
  const [showArchived,setShowArchived]=useState(false); const [threadMenuId,setThreadMenuId]=useState<string|null>(null); const [renamingThreadId,setRenamingThreadId]=useState<string|null>(null); const [renameDraft,setRenameDraft]=useState("");
  const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState(""); const [modelConfigLoading,setModelConfigLoading]=useState(false); const [exportMenuOpen,setExportMenuOpen]=useState(false); const [lastChatMetrics,setLastChatMetrics]=useState<{latencyMs:number;promptTokens?:number;completionTokens?:number;totalTokens?:number}|null>(null);
- const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null);
+ const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null);
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
  const [chatError,setChatError]=useState("");
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
@@ -123,6 +149,7 @@ export default function App(){
  function deleteThread(threadId:string){
   const thread=threads.find(item=>item.id===threadId);if(!thread)return;
   if(!window.confirm("Supprimer définitivement « "+thread.title+" » ?"))return;
+  if(auth){const attachmentIds=thread.messages.flatMap(message=>message.attachments||[]).map(item=>item.id);void removeAttachments(attachmentOwner(auth),attachmentIds).catch(()=>setNotice("La conversation a été supprimée, mais certains fichiers locaux n’ont pas pu être nettoyés."));}
   setThreads(items=>items.filter(item=>item.id!==threadId));
   if(active===threadId)setActive(null);
   setThreadMenuId(null);setNotice("Conversation supprimée.");
@@ -144,17 +171,46 @@ export default function App(){
   anchor.href=url;anchor.download=slug+(format==="markdown"?".md":".json");document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   setExportMenuOpen(false);setNotice(format==="markdown"?"Export Markdown prêt.":"Export JSON prêt.");
  }
+ async function ingestAttachments(fileList:FileList|null){
+  if(!auth||!fileList)return;
+  const files=Array.from(fileList);let totalBytes=pendingAttachments.reduce((sum,item)=>sum+(item.status==="ready"||item.status==="reading"?item.size:0),0);
+  let accepted=0;
+  for(const file of files){
+   if(pendingAttachments.length+accepted>=MAX_ATTACHMENT_COUNT){setNotice("Tu peux joindre jusqu’à "+MAX_ATTACHMENT_COUNT+" fichiers par message.");break;}
+   const extension=file.name.includes(".")?file.name.split(".").pop()!.toLowerCase():"";
+   if(!SUPPORTED_TEXT_EXTENSIONS.has(extension)){setNotice("Format non pris en charge : "+(extension||file.name)+". Utilise un fichier texte ou code.");continue;}
+   if(file.size===0||file.size>MAX_ATTACHMENT_BYTES){setNotice(file.name+" dépasse la limite de "+formatBytes(MAX_ATTACHMENT_BYTES)+" par fichier.");continue;}
+   if(totalBytes+file.size>MAX_ATTACHMENT_TOTAL_BYTES){setNotice("La taille totale des pièces jointes ne peut pas dépasser "+formatBytes(MAX_ATTACHMENT_TOTAL_BYTES)+".");continue;}
+   totalBytes+=file.size;accepted++;
+   const item:ChatAttachment={id:makeId(),name:file.name,extension,mimeType:file.type||"text/plain",size:file.size,status:"reading"};
+   setPendingAttachments(items=>[...items,item]);
+   try{
+    const content=await file.text();
+    if(content.includes("\\u0000"))throw new Error("Ce fichier semble être binaire.");
+    await saveAttachment(attachmentOwner(auth),item.id,new Blob([content],{type:item.mimeType}));
+    setPendingAttachments(items=>items.map(existing=>existing.id===item.id?{...existing,status:"ready"}:existing));
+   }catch(error){
+    setPendingAttachments(items=>items.map(existing=>existing.id===item.id?{...existing,status:"error"}:existing));
+    setNotice(error instanceof Error?error.message:"Impossible de lire "+file.name+".");
+   }
+  }
+ }
+ function removePendingAttachment(id:string){
+  setPendingAttachments(items=>items.filter(item=>item.id!==id));
+ }
  async function copyMessage(value:string){
   try{await navigator.clipboard.writeText(value);setNotice("Message copié.");}
   catch{setNotice("Copie indisponible dans ce navigateur.");}
  }
  function beginEdit(message:Message){
   if(busy||message.role!=="user")return;
-  setEditingMessageId(message.id);setDraft(message.content);
+  setEditingMessageId(message.id);setDraft(message.content);setPendingAttachments(message.attachments||[]);
   setTimeout(()=>inputRef.current?.focus(),0);
  }
  function deleteMessage(messageId:string){
   if(!current||busy)return;
+  const removed=current.messages.find(message=>message.id===messageId);
+  if(removed?.attachments?.length&&auth)void removeAttachments(attachmentOwner(auth),removed.attachments.map(item=>item.id)).catch(()=>setNotice("Le message a été supprimé, mais certains fichiers locaux n’ont pas pu être nettoyés."));
   setThreads(items=>items.map(thread=>thread.id===current.id?{...thread,messages:thread.messages.filter(message=>message.id!==messageId),updated:Date.now()}:thread));
   setNotice("Message supprimé de cette conversation.");
  }
@@ -263,18 +319,19 @@ export default function App(){
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Session expirée. Reconnecte-toi.");
   const n={...a,access_token:d.access_token,refresh_token:d.refresh_token,user:d.user||a.user};if(a.user.role!=="guest")sessionStorage.setItem("zc.web.auth",JSON.stringify(n));setAuth(n);return n;
  }
- function newThread(){const t:Thread={id:makeId(),title:"Nouvelle conversation",messages:[],updated:Date.now()};shouldStickToBottomRef.current=true;setIsAtBottom(true);setThreads(p=>[t,...p]);setActive(t.id);setMobileNav(false);setTimeout(()=>inputRef.current?.focus(),60);}
+ function newThread(){const t:Thread={id:makeId(),title:"Nouvelle conversation",messages:[],updated:Date.now()};shouldStickToBottomRef.current=true;setIsAtBottom(true);setPendingAttachments([]);setEditingMessageId(null);setDraft("");setThreads(p=>[t,...p]);setActive(t.id);setMobileNav(false);setTimeout(()=>inputRef.current?.focus(),60);}
  function jumpToBottom(){shouldStickToBottomRef.current=true;setIsAtBottom(true);virtuosoRef.current?.autoscrollToBottom();}
  async function send(text=draft, options:{history?:Message[]}={}){
   const prompt=text.trim();if(!prompt||busy||!auth)return;
+  if(pendingAttachments.some(item=>item.status!=="ready")){setNotice("Attends que les pièces jointes soient prêtes ou retire celles en échec.");return;}
   let thread=current;if(!thread){thread={id:makeId(),title:prompt.slice(0,42),messages:[],updated:Date.now()};setThreads(p=>[thread!,...p]);setActive(thread.id);}
-  const user:Message={role:"user",content:prompt,id:makeId()};
+  const user:Message={role:"user",content:prompt,id:makeId(),attachments:pendingAttachments.length?[...pendingAttachments]:undefined};
   let history:Message[];
   if(options.history){history=options.history;}
   else if(editingMessageId){
    const editIndex=thread.messages.findIndex(message=>message.id===editingMessageId&&message.role==="user");
    if(editIndex>=0){
-    history=[...thread.messages.slice(0,editIndex),{...thread.messages[editIndex],content:prompt}];
+    history=[...thread.messages.slice(0,editIndex),{...thread.messages[editIndex],content:prompt,attachments:pendingAttachments.length?[...pendingAttachments]:undefined}];
     setNotice("Prompt modifié. Les réponses suivantes ont été remplacées.");
    }else history=[...thread.messages,user];
    setEditingMessageId(null);
@@ -284,10 +341,21 @@ export default function App(){
   const update=(value:string)=>setThreads(p=>p.map(t=>t.id===thread!.id?{...t,messages:[...history,{role:"assistant",content:value,id:assistantId}],updated:Date.now()}:t));
   setChatError("");shouldStickToBottomRef.current=true;setIsAtBottom(true);
   setThreads(p=>p.map(t=>t.id===thread!.id?{...t,title:t.messages.length?t.title:prompt.slice(0,42),messages:history,updated:Date.now()}:t));
-  setDraft("");setBusy(true);
+  setDraft("");setPendingAttachments([]);setBusy(true);
   try{
    let session=auth;
-   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:selectedModel,messages:history.map(m=>({role:m.role,content:m.content})),stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
+   const owner=attachmentOwner(auth);
+   const outboundMessages=await Promise.all(history.map(async message=>{
+    if(message.role!=="user"||!message.attachments?.length)return {role:message.role,content:message.content};
+    const fileBlocks=await Promise.all(message.attachments.map(async attachment=>{
+     const blob=await readAttachment(owner,attachment.id);
+     if(!blob)throw new Error("La pièce jointe « "+attachment.name+" » n'est plus disponible sur cet appareil. Retire-la du message ou joins-la à nouveau.");
+     const fileText=await blob.text();
+     return "[Pièce jointe : "+attachment.name+"]\\n"+fileText;
+    }));
+    return {role:message.role,content:[message.content,...fileBlocks].filter(Boolean).join("\\n\\n")};
+   }));
+   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:selectedModel,messages:outboundMessages,stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
    let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
    if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(apiError(d));}
    if(!response.body)throw new Error("Le flux de réponse n'est pas disponible.");
@@ -429,9 +497,9 @@ export default function App(){
   increaseViewportBy={{top:500,bottom:700}}
   context={{busy}}
   components={chatVirtuosoComponents}
-  itemContent={(_,m)=><div className="virtual-item"><article className={"message "+m.role}><div className="message-avatar">{m.role==="assistant"?<MessageSquare size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"ZeroCode":"Toi"}</div><div className="message-content"><MarkdownRenderer content={m.content}/></div><div className="message-actions"><button type="button" onClick={()=>void copyMessage(m.content)} aria-label="Copier le message"><Clipboard size={13}/> Copier</button>{m.role==="user"&&<button type="button" disabled={busy} onClick={()=>beginEdit(m)} aria-label="Modifier le message"><Pencil size={13}/> Modifier</button>}{m.role==="assistant"&&<button type="button" disabled={busy} onClick={()=>regenerateAnswer(m.id)} aria-label="Régénérer la réponse"><RefreshCw size={13}/> Régénérer</button>}<button type="button" disabled={busy} onClick={()=>deleteMessage(m.id)} aria-label="Supprimer le message"><Trash2 size={13}/> Supprimer</button></div></div></article></div>}
+  itemContent={(_,m)=><div className="virtual-item"><article className={"message "+m.role}><div className="message-avatar">{m.role==="assistant"?<MessageSquare size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"ZeroCode":"Toi"}</div><div className="message-content">{m.attachments?.length>0&&<AttachmentCards items={m.attachments}/>}<MarkdownRenderer content={m.content}/></div><div className="message-actions"><button type="button" onClick={()=>void copyMessage(m.content)} aria-label="Copier le message"><Clipboard size={13}/> Copier</button>{m.role==="user"&&<button type="button" disabled={busy} onClick={()=>beginEdit(m)} aria-label="Modifier le message"><Pencil size={13}/> Modifier</button>}{m.role==="assistant"&&<button type="button" disabled={busy} onClick={()=>regenerateAnswer(m.id)} aria-label="Régénérer la réponse"><RefreshCw size={13}/> Régénérer</button>}<button type="button" disabled={busy} onClick={()=>deleteMessage(m.id)} aria-label="Supprimer le message"><Trash2 size={13}/> Supprimer</button></div></div></article></div>}
  />{!isAtBottom&&<button type="button" className="scroll-bottom" onClick={jumpToBottom}><ArrowDown size={14}/> Revenir en bas</button>}</div>}{chatError&&<div className="chat-error" role="alert"><div><b>Impossible de terminer la réponse</b><p>{chatError}</p></div><button type="button" onClick={()=>setChatError("")} aria-label="Fermer le message d’erreur"><X size={15}/></button></div>}</section>
-    <div className="composer-wrap"><div className="composer">{editingMessageId&&<div className="edit-mode"><span>Modification du message</span><button type="button" onClick={()=>{setEditingMessageId(null);setDraft("");}}>Annuler</button></div>}<textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Écris ce que tu as en tête…" rows={1}/><div className="composer-bottom"><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour envoyer <i>·</i> Maj + Entrée pour une nouvelle ligne</div>{busy?<button className="send-btn stop-btn" type="button" onClick={()=>{chatAbortRef.current?.abort();setNotice("Génération arrêtée. Le texte reçu est conservé.");}} aria-label="Arrêter la réponse" title="Arrêter la réponse"><Square size={14}/></button>:<button className="send-btn" disabled={!draft.trim()} onClick={()=>void send()} aria-label="Envoyer"><ArrowUp size={18}/></button>}</div></div><div className="composer-note"><ShieldCheck size={12}/> ZeroCode Chat · Une conversation, sans pression.</div></div>
+    <div className="composer-wrap"><div className="composer">{editingMessageId&&<div className="edit-mode"><span>Modification du message</span><button type="button" onClick={()=>{setEditingMessageId(null);setDraft("");}}>Annuler</button></div>}<input ref={attachmentInputRef} className="attachment-input" type="file" multiple accept=".txt,.md,.mdx,.csv,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.scss,.sql,.sh,.yaml,.yml,.toml,.xml,.log,.ini" onChange={event=>{void ingestAttachments(event.currentTarget.files);event.currentTarget.value="";}}/><textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Écris ce que tu as en tête…" rows={1}/><AttachmentCards items={pendingAttachments} onRemove={removePendingAttachment}/><div className="composer-bottom"><button type="button" className="attach-button" disabled={busy||pendingAttachments.length>=MAX_ATTACHMENT_COUNT} onClick={()=>attachmentInputRef.current?.click()} aria-label="Joindre un fichier texte ou code" title="Joindre un fichier texte ou code"><Paperclip size={16}/></button><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour envoyer <i>·</i> Maj + Entrée pour une nouvelle ligne</div>{busy?<button className="send-btn stop-btn" type="button" onClick={()=>{chatAbortRef.current?.abort();setNotice("Génération arrêtée. Le texte reçu est conservé.");}} aria-label="Arrêter la réponse" title="Arrêter la réponse"><Square size={14}/></button>:<button className="send-btn" disabled={!draft.trim()} onClick={()=>void send()} aria-label="Envoyer"><ArrowUp size={18}/></button>}</div></div><div className="composer-note"><ShieldCheck size={12}/> ZeroCode Chat · Une conversation, sans pression.</div></div>
    </>:<>
     <section className="agent-stage">
      <div className="agent-layout"><div className="agent-main">
