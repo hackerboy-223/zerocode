@@ -43,7 +43,7 @@ from .schemas import (
     RoutingPolicyIn,
     UserStatusPatch,
 )
-from .security import DUMMY_PASSWORD_HASH, encrypt_secret, hash_password, hash_refresh_token
+from .security import DUMMY_PASSWORD_HASH, decrypt_secret, encrypt_secret, hash_password, hash_refresh_token
 from .services import (
     audit,
     authenticate_user,
@@ -453,7 +453,7 @@ def upsert_conversation_attachment(
             mime_type=payload.mime_type,
             kind=payload.kind,
             size=len(content),
-            content=content,
+            content=encrypt_secret(payload.content_base64).encode("ascii"),
         )
         db.add(item)
     else:
@@ -461,7 +461,7 @@ def upsert_conversation_attachment(
         item.mime_type = payload.mime_type
         item.kind = payload.kind
         item.size = len(content)
-        item.content = content
+        item.content = encrypt_secret(payload.content_base64).encode("ascii")
     db.commit()
     return {"id": item.id, "name": item.name, "mime_type": item.mime_type, "kind": item.kind, "size": item.size}
 
@@ -490,7 +490,7 @@ def read_conversation_attachment(
         "mime_type": item.mime_type,
         "kind": item.kind,
         "size": item.size,
-        "content_base64": base64.b64encode(item.content).decode("ascii"),
+        "content_base64": decrypt_secret(item.content.decode("ascii")),
     }
 
 
