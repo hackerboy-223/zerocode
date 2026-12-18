@@ -176,10 +176,11 @@ export default function App(){
  useEffect(()=>()=>{chatAbortRef.current?.abort();},[]);
  useEffect(()=>{
   if(!auth){setAvailableModels([]);setSelectedModel("auto");return;}
+  const authenticatedSession:Auth=auth;
   let cancelled=false;
   async function loadClientConfig(){
    try{
-    let session=auth;
+    let session:Auth=authenticatedSession;
     const request=()=>fetch(session.base_url+"/v1/client/config",{headers:{"Authorization":"Bearer "+session.access_token,"Accept":"application/json"}});
     let response=await request();
     if(response.status===401){session=await refreshToken(session);response=await request();}
