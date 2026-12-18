@@ -25,8 +25,8 @@ from .models import (
 )
 from .schemas import (
     ChatRequest,
-    ConversationUpsert,
     ClientConfigPatch,
+    ConversationUpsert,
     GuardrailsPatch,
     LoginIn,
     ModelCreate,
