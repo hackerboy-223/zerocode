@@ -332,3 +332,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
  .thread-filters select,.thread-filters input{height:36px;font-size:10px}
  .thread-metadata-form{left:4px;right:4px}
 }
+
+
+/* LUPUS tool execution trace */
+.tool-trace-list{display:grid;gap:7px;margin:11px 0 3px}
+.tool-trace{min-width:0;border:1px solid #ffffff1c;border-radius:10px;background:#121519;overflow:hidden}
+.tool-trace-head{min-height:45px;display:flex;align-items:center;gap:9px;padding:7px 10px}
+.tool-trace-icon{width:27px;height:27px;flex:0 0 auto;display:grid;place-items:center;border:1px solid #ffffff16;border-radius:7px;background:#22262c;color:#c4c4cc}
+.tool-trace-title{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.tool-trace-title b{color:#e4e4e7;font-size:10px;font-weight:650}
+.tool-trace-title small{overflow:hidden;color:#858b95;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
+.tool-trace-status{flex:0 0 auto;color:#a1a1aa;font-size:9px}
+.tool-trace time{flex:0 0 auto;color:#71717a;font:9px ui-monospace,SFMono-Regular,Menlo,monospace}
+.tool-running .tool-trace-icon,.tool-awaiting .tool-trace-icon{color:#e4e4e7;border-color:#ffffff35}
+.tool-success .tool-trace-status{color:#b7c5b9}
+.tool-error .tool-trace-status,.tool-denied .tool-trace-status{color:#d99a9e}
+.tool-trace-output{border-top:1px solid #ffffff10}
+.tool-trace-output summary{padding:8px 11px;color:#a1a1aa;font-size:9px;cursor:pointer;user-select:none}
+.tool-trace-output summary:hover{color:#f4f4f5}
+.tool-trace-output pre{max-height:250px;overflow:auto;margin:0;padding:10px 12px;border-top:1px solid #ffffff0c;background:#0c0e11;color:#c4c4cc;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace}
+@media(max-width:760px){.tool-trace-head{gap:7px;padding:7px 8px}.tool-trace time{display:none}.tool-trace-status{font-size:8px}}
