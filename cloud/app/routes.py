@@ -1,3 +1,5 @@
+import base64
+import binascii
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
@@ -15,6 +17,7 @@ from .models import (
     AuditLog,
     CloudSetting,
     Conversation,
+    ConversationAttachment,
     Device,
     LoginAttempt,
     ModelRoute,
@@ -28,6 +31,7 @@ from .schemas import (
     ChatRequest,
     ClientConfigPatch,
     ConversationUpsert,
+    ConversationAttachmentUpsert,
     GuardrailsPatch,
     LoginIn,
     ModelCreate,
@@ -328,6 +332,144 @@ def upsert_conversation(
     }
 
 
+
+@router.get("/conversations/{conversation_id}/attachments", tags=["conversations"])
+def list_conversation_attachments(
+    conversation_id: str,
+    principal: CurrentPrincipal,
+    db: DbSession,
+) -> list[dict]:
+    if principal.user.role == "guest":
+        raise HTTPException(status_code=403, detail="Guest attachments are stored on this device only")
+    conversation = db.scalar(
+        select(Conversation).where(
+            Conversation.id == conversation_id,
+            Conversation.user_id == principal.user.id,
+        )
+    )
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    rows = db.scalars(
+        select(ConversationAttachment)
+        .where(
+            ConversationAttachment.conversation_id == conversation_id,
+            ConversationAttachment.user_id == principal.user.id,
+        )
+        .order_by(ConversationAttachment.created_at.asc())
+    ).all()
+    return [
+        {
+            "id": item.id,
+            "name": item.name,
+            "mime_type": item.mime_type,
+            "kind": item.kind,
+            "size": item.size,
+            "created_at": item.created_at.isoformat(),
+        }
+        for item in rows
+    ]
+
+
+@router.put("/conversations/{conversation_id}/attachments/{attachment_id}", tags=["conversations"])
+def upsert_conversation_attachment(
+    conversation_id: str,
+    attachment_id: str,
+    payload: ConversationAttachmentUpsert,
+    principal: CurrentPrincipal,
+    db: DbSession,
+) -> dict:
+    if principal.user.role == "guest":
+        raise HTTPException(status_code=403, detail="Guest attachments are stored on this device only")
+    conversation = db.scalar(
+        select(Conversation).where(
+            Conversation.id == conversation_id,
+            Conversation.user_id == principal.user.id,
+        )
+    )
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    if not attachment_id or len(attachment_id) > 64:
+        raise HTTPException(status_code=422, detail="Invalid attachment identifier")
+    try:
+        content = base64.b64decode(payload.content_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail="Invalid attachment encoding") from None
+    limit = 48 * 1024 if payload.kind == "image" else 32 * 1024
+    if not content or len(content) > limit:
+        raise HTTPException(status_code=413, detail=f"Attachment exceeds the {limit // 1024} KiB limit")
+    if payload.kind == "image" and payload.mime_type != "image/webp":
+        raise HTTPException(status_code=422, detail="Images must be compressed WebP")
+    if payload.kind != "image" and payload.mime_type != "text/plain":
+        raise HTTPException(status_code=422, detail="Text and PDF extracts must use text/plain")
+
+    item = db.scalar(
+        select(ConversationAttachment).where(
+            ConversationAttachment.id == attachment_id,
+            ConversationAttachment.conversation_id == conversation_id,
+            ConversationAttachment.user_id == principal.user.id,
+        )
+    )
+    if item is None:
+        collision = db.get(ConversationAttachment, attachment_id)
+        if collision:
+            raise HTTPException(status_code=409, detail="Attachment identifier is already in use")
+        count = db.scalar(
+            select(func.count(ConversationAttachment.id)).where(
+                ConversationAttachment.conversation_id == conversation_id,
+                ConversationAttachment.user_id == principal.user.id,
+            )
+        ) or 0
+        if count >= 3:
+            raise HTTPException(status_code=413, detail="A conversation can contain at most 3 attachments")
+        item = ConversationAttachment(
+            id=attachment_id,
+            conversation_id=conversation_id,
+            user_id=principal.user.id,
+            name=payload.name,
+            mime_type=payload.mime_type,
+            kind=payload.kind,
+            size=len(content),
+            content=content,
+        )
+        db.add(item)
+    else:
+        item.name = payload.name
+        item.mime_type = payload.mime_type
+        item.kind = payload.kind
+        item.size = len(content)
+        item.content = content
+    db.commit()
+    return {"id": item.id, "name": item.name, "mime_type": item.mime_type, "kind": item.kind, "size": item.size}
+
+
+@router.get("/conversations/{conversation_id}/attachments/{attachment_id}", tags=["conversations"])
+def read_conversation_attachment(
+    conversation_id: str,
+    attachment_id: str,
+    principal: CurrentPrincipal,
+    db: DbSession,
+) -> dict:
+    if principal.user.role == "guest":
+        raise HTTPException(status_code=403, detail="Guest attachments are stored on this device only")
+    item = db.scalar(
+        select(ConversationAttachment).where(
+            ConversationAttachment.id == attachment_id,
+            ConversationAttachment.conversation_id == conversation_id,
+            ConversationAttachment.user_id == principal.user.id,
+        )
+    )
+    if not item:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    return {
+        "id": item.id,
+        "name": item.name,
+        "mime_type": item.mime_type,
+        "kind": item.kind,
+        "size": item.size,
+        "content_base64": base64.b64encode(item.content).decode("ascii"),
+    }
+
+
 @router.delete("/conversations/{conversation_id}", tags=["conversations"])
 def delete_conversation(
     conversation_id: str,
@@ -342,6 +484,12 @@ def delete_conversation(
     )
     if not item:
         return {"status": "deleted", "id": conversation_id}
+    db.execute(
+        delete(ConversationAttachment).where(
+            ConversationAttachment.conversation_id == conversation_id,
+            ConversationAttachment.user_id == principal.user.id,
+        )
+    )
     db.delete(item)
     db.commit()
     return {"status": "deleted", "id": conversation_id}
