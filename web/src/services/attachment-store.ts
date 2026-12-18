@@ -10,7 +10,7 @@ function openDatabase(): Promise<IDBDatabase> {
   }
 
   if (!databasePromise) {
-    databasePromise = new Promise((resolve, reject) => {
+    databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
 
       request.onupgradeneeded = () => {
@@ -29,7 +29,7 @@ function openDatabase(): Promise<IDBDatabase> {
     });
   }
 
-  return databasePromise;
+  return databasePromise!;
 }
 
 export async function saveAttachment(owner: string, id: string, content: Blob): Promise<void> {
