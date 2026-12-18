@@ -180,7 +180,7 @@ async function reloadConflictFromCloud(threadId:string){
    };
    setThreads(items=>items.map(item=>item.id===threadId?restored:item));
    setSyncConflicts(items=>{const next={...items};delete next[threadId];return next;});
-   pushedConversationRef.current.delete(threadId);
+   pushedConversationRef.current.set(threadId,String(restored.updated)+":"+String(restored.version||1));
    setNotice("Version Cloud rechargée. Les fichiers joints seront restaurés à l’ouverture du fil.");
    setCloudSyncStatus(Object.keys(syncConflicts).some(id=>id!==threadId)?"conflict":"synced");
   }catch(error){setNotice(error instanceof Error?error.message:"Impossible de recharger la version Cloud.");}
