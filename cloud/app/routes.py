@@ -333,6 +333,30 @@ def upsert_conversation(
 
 
 
+
+@router.delete("/conversations/{conversation_id}/attachments/{attachment_id}", tags=["conversations"])
+def delete_conversation_attachment(
+    conversation_id: str,
+    attachment_id: str,
+    principal: CurrentPrincipal,
+    db: DbSession,
+) -> dict:
+    if principal.user.role == "guest":
+        raise HTTPException(status_code=403, detail="Guest attachments are stored on this device only")
+    item = db.scalar(
+        select(ConversationAttachment).where(
+            ConversationAttachment.id == attachment_id,
+            ConversationAttachment.conversation_id == conversation_id,
+            ConversationAttachment.user_id == principal.user.id,
+        )
+    )
+    if item is None:
+        return {"status": "deleted", "id": attachment_id}
+    db.delete(item)
+    db.commit()
+    return {"status": "deleted", "id": attachment_id}
+
+
 @router.get("/conversations/{conversation_id}/attachments", tags=["conversations"])
 def list_conversation_attachments(
     conversation_id: str,
