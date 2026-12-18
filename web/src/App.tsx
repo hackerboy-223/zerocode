@@ -162,22 +162,46 @@ export default function App(){
   if(active===threadId)setActive(null);
   setThreadMenuId(null);setNotice("Conversation supprimée.");
  }
- function exportConversation(format:"markdown"|"json"){
-  if(!current||current.messages.length===0)return;
-  const exportedAt=new Date().toISOString();
-  const markdown=[
-   "# "+current.title,
-   "",
-   "Exporté le "+new Date(exportedAt).toLocaleString(),
-   "",
-   ...current.messages.flatMap(message=>["## "+(message.role==="user"?"Toi":"ZeroCode"),"",message.content,"","---",""])
-  ].join("\n");
-  const payload=format==="markdown"?markdown:JSON.stringify({schema_version:1,exported_at:exportedAt,conversation:current},null,2);
-  const mime=format==="markdown"?"text/markdown;charset=utf-8":"application/json;charset=utf-8";
-  const slug=current.title.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"zerocode-conversation";
-  const blob=new Blob([payload],{type:mime});const url=URL.createObjectURL(blob);const anchor=document.createElement("a");
-  anchor.href=url;anchor.download=slug+(format==="markdown"?".md":".json");document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-  setExportMenuOpen(false);setNotice(format==="markdown"?"Export Markdown prêt.":"Export JSON prêt.");
+ async function exportConversation(format:"markdown"|"json"){
+  if(!current||current.messages.length===0||!auth)return;
+  try{
+   const exportedAt=new Date().toISOString();
+   const owner=attachmentOwner(auth);
+   const exportMessages=await Promise.all(current.messages.map(async message=>{
+    const attachments=await Promise.all((message.attachments||[]).map(async attachment=>{
+     const blob=await readAttachment(owner,attachment.id);
+     return {...attachment,content:blob?await blob.text():null};
+    }));
+    return {...message,attachments:attachments.length?attachments:undefined};
+   }));
+   const exportThread={...current,messages:exportMessages};
+   const markdown=[
+    "# "+current.title,
+    "",
+    "Exporté le "+new Date(exportedAt).toLocaleString(),
+    "",
+    ...exportMessages.flatMap(message=>[
+     "## "+(message.role==="user"?"Toi":"ZeroCode"),
+     "",
+     message.content,
+     "",
+     ...(message.attachments||[]).flatMap(attachment=>{
+      if(attachment.content===null)return ["Pièce jointe indisponible sur cet appareil : "+attachment.name,""];
+      const longest=Math.max(0,...(attachment.content.match(/`+/g)||[]).map((part:string)=>part.length));
+      const fence="`".repeat(Math.max(3,longest+1));
+      return ["### Pièce jointe : "+attachment.name,"",fence+attachment.extension,attachment.content,fence,""];
+     }),
+     "---",
+     ""
+    ])
+   ].join("\n");
+   const payload=format==="markdown"?markdown:JSON.stringify({schema_version:1,exported_at:exportedAt,conversation:exportThread},null,2);
+   const mime=format==="markdown"?"text/markdown;charset=utf-8":"application/json;charset=utf-8";
+   const slug=current.title.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"zerocode-conversation";
+   const blob=new Blob([payload],{type:mime});const url=URL.createObjectURL(blob);const anchor=document.createElement("a");
+   anchor.href=url;anchor.download=slug+(format==="markdown"?".md":".json");document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+   setExportMenuOpen(false);setNotice(format==="markdown"?"Export Markdown prêt.":"Export JSON prêt.");
+  }catch(error){setNotice(error instanceof Error?error.message:"Impossible de préparer l’export.");}
  }
  async function ingestAttachments(fileList:FileList|null){
   if(!auth||!fileList||attachmentIngestionRef.current)return;
