@@ -119,7 +119,7 @@ export default function App(){
  const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const [searchOpen,setSearchOpen]=useState(false); const [searchQuery,setSearchQuery]=useState("");
- const [showArchived,setShowArchived]=useState(false); const [threadMenuId,setThreadMenuId]=useState<string|null>(null); const [renamingThreadId,setRenamingThreadId]=useState<string|null>(null); const [renameDraft,setRenameDraft]=useState("");
+ const [showArchived,setShowArchived]=useState(false); const [threadMenuId,setThreadMenuId]=useState<string|null>(null); const [renamingThreadId,setRenamingThreadId]=useState<string|null>(null); const [renameDraft,setRenameDraft]=useState(""); const [metadataThreadId,setMetadataThreadId]=useState<string|null>(null); const [folderDraft,setFolderDraft]=useState(""); const [tagsDraft,setTagsDraft]=useState(""); const [folderFilter,setFolderFilter]=useState(""); const [tagFilter,setTagFilter]=useState("");
  const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState(""); const [modelConfigLoading,setModelConfigLoading]=useState(false); const [exportMenuOpen,setExportMenuOpen]=useState(false); const [lastChatMetrics,setLastChatMetrics]=useState<{latencyMs:number;promptTokens?:number;completionTokens?:number;totalTokens?:number}|null>(null);
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null); const attachmentIngestionRef=useRef(false); const attachmentGenerationRef=useRef(0);
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
@@ -134,6 +134,16 @@ export default function App(){
   const referenced=new Set(threads.flatMap(thread=>thread.messages.flatMap(message=>message.attachments||[]).map(item=>item.id)));
   const orphaned=items.filter(item=>!referenced.has(item.id)).map(item=>item.id);
   if(orphaned.length)void removeAttachments(attachmentOwner(auth),orphaned).catch(()=>setNotice("Certains fichiers temporaires n’ont pas pu être nettoyés."));
+ }
+ function startThreadMetadata(thread:Thread){
+  setMetadataThreadId(thread.id);setFolderDraft(thread.folder||"");setTagsDraft((thread.tags||[]).join(", "));setThreadMenuId(null);
+ }
+ function saveThreadMetadata(threadId:string){
+  const folder=folderDraft.trim().replace(/\\s+/g," ").slice(0,80)||null;
+  const tags=Array.from(new Set(tagsDraft.split(",").map(tag=>tag.trim().replace(/\\s+/g," ")).filter(Boolean).map(tag=>tag.slice(0,32)))).slice(0,10);
+  if(tagsDraft.split(",").filter(tag=>tag.trim()).length>10){setNotice("Tu peux ajouter jusqu’à 10 tags par conversation.");return;}
+  setThreads(items=>items.map(thread=>thread.id===threadId?{...thread,folder,tags,updated:Date.now()}:thread));
+  setMetadataThreadId(null);setFolderDraft("");setTagsDraft("");setNotice("Dossier et tags enregistrés.");
  }
  function startThreadRename(thread:Thread){
   setRenamingThreadId(thread.id);setRenameDraft(thread.title);setThreadMenuId(null);
@@ -157,16 +167,21 @@ export default function App(){
  async function deleteThread(threadId:string){
   const thread=threads.find(item=>item.id===threadId);if(!thread)return;
   if(!window.confirm("Supprimer définitivement « "+thread.title+" » ?"))return;
-  if(auth){const attachmentIds=thread.messages.flatMap(message=>message.attachments||[]).map(item=>item.id);void removeAttachments(attachmentOwner(auth),attachmentIds).catch(()=>setNotice("La conversation a été supprimée, mais certains fichiers locaux n’ont pas pu être nettoyés."));}
-  setThreads(items=>items.filter(item=>item.id!==threadId));
-  if(auth&&auth.user.role!=="guest"&&thread.version){
+  deletedConversationRef.current.add(threadId);
+  if(auth&&auth.user.role!=="guest"){
    try{
     let session=auth;
     const request=()=>fetch(session.base_url+"/v1/conversations/"+encodeURIComponent(threadId),{method:"DELETE",headers:{"Authorization":"Bearer "+session.access_token}});
     let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
     if(!response.ok)throw new Error("delete failed");
-   }catch{setNotice("Conversation supprimée de cet appareil, mais sa suppression Cloud n’a pas abouti.");}
+   }catch{
+    deletedConversationRef.current.delete(threadId);
+    setNotice("Impossible de supprimer cette conversation du Cloud. Elle est conservée sur cet appareil.");
+    return;
+   }
   }
+  if(auth){const attachmentIds=thread.messages.flatMap(message=>message.attachments||[]).map(item=>item.id);void removeAttachments(attachmentOwner(auth),attachmentIds).catch(()=>setNotice("La conversation est supprimée, mais certains fichiers locaux n’ont pas pu être nettoyés."));}
+  setThreads(items=>items.filter(item=>item.id!==threadId));
   if(active===threadId)setActive(null);
   setThreadMenuId(null);setNotice("Conversation supprimée.");
  }
@@ -336,11 +351,12 @@ export default function App(){
   if(!cloudSyncReady||!auth||auth.user.role==="guest")return;
   let cancelled=false;
   const timer=window.setTimeout(async()=>{
+   let hasConflict=false;
    setCloudSyncStatus("syncing");
    let activeSession=auth;
    for(const thread of [...threads]){
     if(cancelled)break;
-    if(!thread.messages.length)continue;
+    if(deletedConversationRef.current.has(thread.id)||!thread.messages.length)continue;
     const digest=String(thread.updated)+":"+String(thread.version||0);
     if(pushedConversationRef.current.get(thread.id)===digest)continue;
     pushedConversationRef.current.set(thread.id,digest);
@@ -353,7 +369,7 @@ export default function App(){
      if(response.status===401){activeSession=await refreshToken(activeSession);response=await request();}
      const data=await response.json().catch(()=>({}));
      if(response.status===409){
-      setCloudSyncStatus("conflict");
+      hasConflict=true;setCloudSyncStatus("conflict");
       setNotice("Cette conversation a été modifiée sur un autre appareil. Recharge-la avant de continuer pour éviter un écrasement.");
       continue;
      }
@@ -367,7 +383,7 @@ export default function App(){
      setCloudSyncStatus("offline");
     }
    }
-   if(!cancelled&&cloudSyncStatus!=="conflict")setCloudSyncStatus("synced");
+   if(!cancelled&&!hasConflict)setCloudSyncStatus("synced");
   },700);
   return()=>{cancelled=true;window.clearTimeout(timer);};
  },[threads,auth,cloudSyncReady]);
@@ -636,10 +652,10 @@ export default function App(){
    <button className={"side-link "+(workspace==="chat"?"active":"")} onClick={()=>{setWorkspace("chat");setMobileNav(false);}}><MessageSquarePlus size={16}/> Chat <span className="nav-caption">Discussion</span></button>
    <button className={"side-link lupus-link "+(workspace==="lupus"?"active":"")} onClick={()=>{setWorkspace("lupus");setMobileNav(false);}}><span className="lupus-nav-icon"><Workflow size={16}/></span> LUPUS <span className="agent-live"><i/> AGENT</span></button>
    <div className="history-label">{workspace==="lupus"?<span>MISSIONS</span>:<button type="button" className="history-filter" onClick={()=>setShowArchived(value=>!value)}>{showArchived?"ARCHIVÉES":"CONVERSATIONS"}</button>}<button className="icon-btn history-add" onClick={()=>{if(workspace==="lupus"){lupusHistory.current=[];setLupusMessages([]);setDraft("");setLupusStatus(workspaceHandle?"Projet prêt":"Aucun projet ouvert");}else newThread();}} aria-label="Nouveau"><Plus size={14}/></button></div>
-   {workspace==="chat"?<div className="thread-list">{threads.filter(thread=>Boolean(thread.archived)===showArchived).filter(thread=>{const query=searchQuery.trim().toLocaleLowerCase();return !query||thread.title.toLocaleLowerCase().includes(query)||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(query)||message.attachments?.some(attachment=>attachment.name.toLocaleLowerCase().includes(query)));}).sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||b.updated-a.updated).map(t=><div key={t.id} className={"thread-row "+(active===t.id?"selected":"")}>
-{renamingThreadId===t.id?<form className="thread-rename-form" onSubmit={event=>{event.preventDefault();saveThreadRename(t.id);}}><input autoFocus aria-label="Nouveau titre de la conversation" value={renameDraft} onChange={event=>setRenameDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Escape"){setRenamingThreadId(null);setRenameDraft("");}}}/><button type="submit" aria-label="Enregistrer le titre"><Check size={13}/></button></form>:<button type="button" className={"thread-item "+(active===t.id?"selected":"")} onClick={()=>{discardPendingAttachments();shouldStickToBottomRef.current=true;setIsAtBottom(true);setPendingAttachments([]);setEditingMessageId(null);setDraft("");setActive(t.id);setMobileNav(false);setSearchOpen(false);setThreadMenuId(null);}}><MessageSquarePlus size={14}/><span>{t.title}</span>{t.pinned&&<Pin size={11} className="thread-pinned"/>}</button>}
+   {workspace==="chat"?<div className="thread-filters"><select aria-label="Filtrer par dossier" value={folderFilter} onChange={event=>setFolderFilter(event.target.value)}><option value="">Tous les dossiers</option>{Array.from(new Set(threads.map(thread=>thread.folder).filter((folder):folder is string=>Boolean(folder)))).sort().map(folder=><option key={folder} value={folder}>{folder}</option>)}</select><input aria-label="Filtrer par tag" value={tagFilter} onChange={event=>setTagFilter(event.target.value)} placeholder="Filtrer par tag…"/></div><div className="thread-list">{threads.filter(thread=>Boolean(thread.archived)===showArchived).filter(thread=>!folderFilter||thread.folder===folderFilter).filter(thread=>!tagFilter||thread.tags?.some(tag=>tag.toLocaleLowerCase().includes(tagFilter.toLocaleLowerCase()))).filter(thread=>{const query=searchQuery.trim().toLocaleLowerCase();return !query||thread.title.toLocaleLowerCase().includes(query)||thread.folder?.toLocaleLowerCase().includes(query)||thread.tags?.some(tag=>tag.toLocaleLowerCase().includes(query))||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(query)||message.attachments?.some(attachment=>attachment.name.toLocaleLowerCase().includes(query)));}).sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||b.updated-a.updated).map(t=><div key={t.id} className={"thread-row "+(active===t.id?"selected":"")}>
+{renamingThreadId===t.id?<form className="thread-rename-form" onSubmit={event=>{event.preventDefault();saveThreadRename(t.id);}}><input autoFocus aria-label="Nouveau titre de la conversation" value={renameDraft} onChange={event=>setRenameDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Escape"){setRenamingThreadId(null);setRenameDraft("");}}}/><button type="submit" aria-label="Enregistrer le titre"><Check size={13}/></button></form>:<button type="button" className={"thread-item "+(active===t.id?"selected":"")} onClick={()=>{discardPendingAttachments();shouldStickToBottomRef.current=true;setIsAtBottom(true);setPendingAttachments([]);setEditingMessageId(null);setDraft("");setActive(t.id);setMobileNav(false);setSearchOpen(false);setThreadMenuId(null);}}><MessageSquarePlus size={14}/><span className="thread-item-copy"><b>{t.title}</b>{(t.folder||(t.tags&&t.tags.length>0))&&<small>{[t.folder,...(t.tags||[])].filter(Boolean).join(" · ")}</small>}</span>{t.pinned&&<Pin size={11} className="thread-pinned"/>}</button>}
 <button type="button" className="thread-menu-toggle" aria-label={"Actions pour "+t.title} aria-expanded={threadMenuId===t.id} onClick={()=>setThreadMenuId(value=>value===t.id?null:t.id)}><MoreHorizontal size={15}/></button>
-{threadMenuId===t.id&&<div className="thread-menu"><button type="button" onClick={()=>startThreadRename(t)}><Pencil size={13}/> Renommer</button><button type="button" onClick={()=>toggleThreadPin(t.id)}><Pin size={13}/> {t.pinned?"Désépingler":"Épingler"}</button><button type="button" onClick={()=>toggleThreadArchive(t.id)}><Archive size={13}/> {t.archived?"Restaurer":"Archiver"}</button><button type="button" className="thread-menu-danger" onClick={()=>deleteThread(t.id)}><Trash2 size={13}/> Supprimer</button></div>}
+{threadMenuId===t.id&&<div className="thread-menu"><button type="button" onClick={()=>startThreadRename(t)}><Pencil size={13}/> Renommer</button><button type="button" onClick={()=>startThreadMetadata(t)}><FolderOpen size={13}/> Dossier & tags</button><button type="button" onClick={()=>toggleThreadPin(t.id)}><Pin size={13}/> {t.pinned?"Désépingler":"Épingler"}</button><button type="button" onClick={()=>toggleThreadArchive(t.id)}><Archive size={13}/> {t.archived?"Restaurer":"Archiver"}</button><button type="button" className="thread-menu-danger" onClick={()=>deleteThread(t.id)}><Trash2 size={13}/> Supprimer</button></div>}{metadataThreadId===t.id&&<form className="thread-metadata-form" onSubmit={event=>{event.preventDefault();saveThreadMetadata(t.id);}}><label>Dossier<input value={folderDraft} maxLength={80} onChange={event=>setFolderDraft(event.target.value)} placeholder="Ex. Projets"/></label><label>Tags séparés par des virgules<input value={tagsDraft} onChange={event=>setTagsDraft(event.target.value)} placeholder="Laravel, Web, Python"/></label><div><button type="submit">Enregistrer</button><button type="button" onClick={()=>setMetadataThreadId(null)}>Annuler</button></div></form>}
 </div>)}{searchQuery.trim()&&!threads.some(thread=>Boolean(thread.archived)===showArchived&&(thread.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||message.attachments?.some(attachment=>attachment.name.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())))))&&<div className="search-empty">Aucun résultat.</div>}</div>:<div className="agent-history"><div className="agent-history-empty"><Activity size={17}/><span>Prêt pour une mission</span><small>Les missions de cette session apparaîtront ici.</small></div></div>}
    <div className="sidebar-bottom"><div className="cloud-status"><span className="status-dot"/><span>ZeroCode Cloud</span><span className="status-pill">CONNECTÉ</span></div><button className="profile" onClick={()=>setSettingsOpen(true)}><div className="avatar">{(auth.user.email||"Z").slice(0,1).toUpperCase()}</div><div><b>{isGuest?"Mode invité":auth.user.email||"Mon compte"}</b><small>{isGuest?"Session temporaire":"Compte ZeroCode"}</small></div><Settings2 size={16}/></button></div>
   </aside>
