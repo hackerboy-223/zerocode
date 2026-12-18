@@ -37,7 +37,7 @@ export async function saveAttachment(owner: string, id: string, content: Blob): 
 
   await new Promise<void>((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, "readwrite");
-    transaction.objectStore(STORE_NAME).put(content, \`\${owner}:\${id}\`);
+    transaction.objectStore(STORE_NAME).put(content, owner + ":" + id);
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error ?? new Error("Impossible d'enregistrer la pièce jointe."));
     transaction.onabort = () => reject(transaction.error ?? new Error("Enregistrement de la pièce jointe annulé."));
@@ -49,7 +49,7 @@ export async function readAttachment(owner: string, id: string): Promise<Blob | 
 
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, "readonly");
-    const request = transaction.objectStore(STORE_NAME).get(\`\${owner}:\${id}\`);
+    const request = transaction.objectStore(STORE_NAME).get(owner + ":" + id);
     request.onsuccess = () => resolve(request.result instanceof Blob ? request.result : null);
     request.onerror = () => reject(request.error ?? new Error("Impossible de lire la pièce jointe."));
   });
@@ -60,7 +60,7 @@ export async function removeAttachment(owner: string, id: string): Promise<void>
 
   await new Promise<void>((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, "readwrite");
-    transaction.objectStore(STORE_NAME).delete(\`\${owner}:\${id}\`);
+    transaction.objectStore(STORE_NAME).delete(owner + ":" + id);
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error ?? new Error("Impossible de supprimer la pièce jointe."));
     transaction.onabort = () => reject(transaction.error ?? new Error("Suppression de la pièce jointe annulée."));
@@ -74,7 +74,7 @@ export async function removeAttachments(owner: string, ids: string[]): Promise<v
   await new Promise<void>((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, "readwrite");
     const store = transaction.objectStore(STORE_NAME);
-    for (const id of ids) store.delete(\`\${owner}:\${id}\`);
+    for (const id of ids) store.delete(owner + ":" + id);
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error ?? new Error("Impossible de supprimer les pièces jointes."));
     transaction.onabort = () => reject(transaction.error ?? new Error("Suppression des pièces jointes annulée."));
