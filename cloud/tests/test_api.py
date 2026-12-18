@@ -84,6 +84,13 @@ def test_admin_can_configure_provider_model_and_routing(client, admin_headers, m
     )
     assert model.status_code == 201
 
+    client_config = client.get("/v1/client/config", headers=admin_headers)
+    assert client_config.status_code == 200
+    model_options = client_config.json()["models"]
+    selected_option = next(item for item in model_options if item["alias"] == "coding-fast")
+    assert selected_option["provider"] == "kilo"
+    assert "api_key" not in selected_option
+
     policy = client.put(
         "/v1/admin/routing/coding",
         headers=admin_headers,

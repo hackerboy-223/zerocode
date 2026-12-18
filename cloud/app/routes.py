@@ -213,6 +213,7 @@ def client_config(principal: CurrentPrincipal, db: DbSession) -> dict:
         "models": [
             {
                 "alias": item.alias,
+                "provider": item.provider.name,
                 "task_types": item.task_types,
                 "supports_tools": item.supports_tools,
                 "supports_vision": item.supports_vision,
