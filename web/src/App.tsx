@@ -125,6 +125,7 @@ export default function App(){
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
  const [chatError,setChatError]=useState("");
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
+ const newThreadActionRef=useRef<()=>void>(()=>{});
  const current=threads.find(t=>t.id===active)||null;
  const isGuest=auth?.user.role==="guest";
  function discardPendingAttachments(items:ChatAttachment[]=pendingAttachments){
@@ -280,6 +281,7 @@ export default function App(){
   return()=>{cancelled=true;};
  },[auth]);
  useEffect(()=>{if(notice){const id=setTimeout(()=>setNotice(""),3600);return()=>clearTimeout(id);}},[notice]);
+ useEffect(()=>{newThreadActionRef.current=newThread;});
  useEffect(()=>{
   const handleShortcuts=(event:globalThis.KeyboardEvent)=>{
    const modifier=event.metaKey||event.ctrlKey;
@@ -287,7 +289,7 @@ export default function App(){
     event.preventDefault();setWorkspace("chat");setSearchOpen(true);setMobileNav(true);
     window.setTimeout(()=>searchInputRef.current?.focus(),0);
    }else if(modifier&&event.shiftKey&&event.key.toLowerCase()==="o"){
-    event.preventDefault();setWorkspace("chat");newThread();
+    event.preventDefault();setWorkspace("chat");newThreadActionRef.current();
    }else if(modifier&&event.key==="/"){
     event.preventDefault();inputRef.current?.focus();
    }else if(event.key==="Escape"){
@@ -302,7 +304,7 @@ export default function App(){
   const textarea=inputRef.current;if(!textarea)return;
   textarea.style.height="auto";
   textarea.style.height=Math.min(textarea.scrollHeight,180)+"px";
- },[draft,workspace,auth]);
+ },[draft,workspace]);
 
  async function continueAsGuest(){
   if(guestBusy)return;setGuestBusy(true);setAuthError("");
@@ -495,11 +497,11 @@ export default function App(){
    <button className={"side-link "+(workspace==="chat"?"active":"")} onClick={()=>{setWorkspace("chat");setMobileNav(false);}}><MessageSquarePlus size={16}/> Chat <span className="nav-caption">Discussion</span></button>
    <button className={"side-link lupus-link "+(workspace==="lupus"?"active":"")} onClick={()=>{setWorkspace("lupus");setMobileNav(false);}}><span className="lupus-nav-icon"><Workflow size={16}/></span> LUPUS <span className="agent-live"><i/> AGENT</span></button>
    <div className="history-label">{workspace==="lupus"?<span>MISSIONS</span>:<button type="button" className="history-filter" onClick={()=>setShowArchived(value=>!value)}>{showArchived?"ARCHIVÉES":"CONVERSATIONS"}</button>}<button className="icon-btn history-add" onClick={()=>{if(workspace==="lupus"){lupusHistory.current=[];setLupusMessages([]);setDraft("");setLupusStatus(workspaceHandle?"Projet prêt":"Aucun projet ouvert");}else newThread();}} aria-label="Nouveau"><Plus size={14}/></button></div>
-   {workspace==="chat"?<div className="thread-list">{threads.filter(thread=>Boolean(thread.archived)===showArchived).filter(thread=>{const query=searchQuery.trim().toLocaleLowerCase();return !query||thread.title.toLocaleLowerCase().includes(query)||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(query));}).sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||b.updated-a.updated).map(t=><div key={t.id} className={"thread-row "+(active===t.id?"selected":"")}>
+   {workspace==="chat"?<div className="thread-list">{threads.filter(thread=>Boolean(thread.archived)===showArchived).filter(thread=>{const query=searchQuery.trim().toLocaleLowerCase();return !query||thread.title.toLocaleLowerCase().includes(query)||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(query)||message.attachments?.some(attachment=>attachment.name.toLocaleLowerCase().includes(query)));}).sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||b.updated-a.updated).map(t=><div key={t.id} className={"thread-row "+(active===t.id?"selected":"")}>
 {renamingThreadId===t.id?<form className="thread-rename-form" onSubmit={event=>{event.preventDefault();saveThreadRename(t.id);}}><input autoFocus aria-label="Nouveau titre de la conversation" value={renameDraft} onChange={event=>setRenameDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Escape"){setRenamingThreadId(null);setRenameDraft("");}}}/><button type="submit" aria-label="Enregistrer le titre"><Check size={13}/></button></form>:<button type="button" className={"thread-item "+(active===t.id?"selected":"")} onClick={()=>{discardPendingAttachments();shouldStickToBottomRef.current=true;setIsAtBottom(true);setPendingAttachments([]);setEditingMessageId(null);setDraft("");setActive(t.id);setMobileNav(false);setSearchOpen(false);setThreadMenuId(null);}}><MessageSquarePlus size={14}/><span>{t.title}</span>{t.pinned&&<Pin size={11} className="thread-pinned"/>}</button>}
 <button type="button" className="thread-menu-toggle" aria-label={"Actions pour "+t.title} aria-expanded={threadMenuId===t.id} onClick={()=>setThreadMenuId(value=>value===t.id?null:t.id)}><MoreHorizontal size={15}/></button>
 {threadMenuId===t.id&&<div className="thread-menu"><button type="button" onClick={()=>startThreadRename(t)}><Pencil size={13}/> Renommer</button><button type="button" onClick={()=>toggleThreadPin(t.id)}><Pin size={13}/> {t.pinned?"Désépingler":"Épingler"}</button><button type="button" onClick={()=>toggleThreadArchive(t.id)}><Archive size={13}/> {t.archived?"Restaurer":"Archiver"}</button><button type="button" className="thread-menu-danger" onClick={()=>deleteThread(t.id)}><Trash2 size={13}/> Supprimer</button></div>}
-</div>)}{searchQuery.trim()&&!threads.some(thread=>Boolean(thread.archived)===showArchived&&(thread.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))))&&<div className="search-empty">Aucun résultat.</div>}</div>:<div className="agent-history"><div className="agent-history-empty"><Activity size={17}/><span>Prêt pour une mission</span><small>Les missions de cette session apparaîtront ici.</small></div></div>}
+</div>)}{searchQuery.trim()&&!threads.some(thread=>Boolean(thread.archived)===showArchived&&(thread.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||message.attachments?.some(attachment=>attachment.name.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())))))&&<div className="search-empty">Aucun résultat.</div>}</div>:<div className="agent-history"><div className="agent-history-empty"><Activity size={17}/><span>Prêt pour une mission</span><small>Les missions de cette session apparaîtront ici.</small></div></div>}
    <div className="sidebar-bottom"><div className="cloud-status"><span className="status-dot"/><span>ZeroCode Cloud</span><span className="status-pill">CONNECTÉ</span></div><button className="profile" onClick={()=>setSettingsOpen(true)}><div className="avatar">{(auth.user.email||"Z").slice(0,1).toUpperCase()}</div><div><b>{isGuest?"Mode invité":auth.user.email||"Mon compte"}</b><small>{isGuest?"Session temporaire":"Compte ZeroCode"}</small></div><Settings2 size={16}/></button></div>
   </aside>
   <main className="main-area">
