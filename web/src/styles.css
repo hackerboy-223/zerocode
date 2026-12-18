@@ -375,3 +375,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
 
 /* Anchor reusable prompt panel to the chat composer. */
 .composer{position:relative}
+
+
+/* Explicit cloud conflict resolution */
+.cloud-status{position:relative}
+.status-pill{cursor:pointer}
+.status-pill:focus-visible{outline:1px solid #d4d4d8;outline-offset:2px}
+.sync-conflict-panel{position:absolute;z-index:25;left:0;bottom:calc(100% + 9px);width:min(330px,calc(100vw - 42px));max-height:50vh;overflow:auto;padding:7px;border:1px solid #ffffff25;border-radius:11px;background:#191c20;box-shadow:0 16px 42px #000b}
+.sync-conflict-item{display:grid;gap:6px;padding:9px;border-bottom:1px solid #ffffff10}
+.sync-conflict-item:last-child{border-bottom:0}
+.sync-conflict-item>b{color:#f4f4f5;font-size:10px}
+.sync-conflict-item>small{color:#a1a1aa;font-size:9px;line-height:1.4}
+.sync-conflict-item>div{display:flex;flex-wrap:wrap;gap:5px}
+.sync-conflict-item button{min-height:29px;padding:0 8px;border:1px solid #ffffff20;border-radius:6px;background:#25292f;color:#d4d4d8;font-size:9px}
+.sync-conflict-item button:first-child{background:#e4e4e7;color:#111318;border-color:#e4e4e7}
