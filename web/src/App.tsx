@@ -124,7 +124,7 @@ export default function App(){
  const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState(""); const [modelConfigLoading,setModelConfigLoading]=useState(false); const [exportMenuOpen,setExportMenuOpen]=useState(false); const [lastChatMetrics,setLastChatMetrics]=useState<{latencyMs:number;promptTokens?:number;completionTokens?:number;totalTokens?:number}|null>(null);
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null); const attachmentIngestionRef=useRef(false); const attachmentGenerationRef=useRef(0);
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
- const [chatError,setChatError]=useState(""); const [cloudSyncReady,setCloudSyncReady]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState<"local"|"loading"|"synced"|"syncing"|"offline"|"conflict">("local");
+ const [chatError,setChatError]=useState(""); const [cloudSyncReady,setCloudSyncReady]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState<"local"|"loading"|"synced"|"syncing"|"offline"|"conflict">("local"); const [syncRetryTick,setSyncRetryTick]=useState(0);
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
  const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const pushedAttachmentRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set());
  const current=threads.find(t=>t.id===active)||null;
@@ -421,72 +421,86 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
  useEffect(()=>{
   if(!cloudSyncReady||!auth||auth.user.role==="guest")return;
   let cancelled=false;
+  let retryTimer:ReturnType<typeof window.setTimeout>|undefined;
   const timer=window.setTimeout(async()=>{
    let hasConflict=false;
+   let hasSyncError=false;
    setCloudSyncStatus("syncing");
    let activeSession=auth;
    for(const thread of [...threads]){
     if(cancelled)break;
     if(deletedConversationRef.current.has(thread.id)||!thread.messages.length)continue;
     const digest=String(thread.updated)+":"+String(thread.version||0);
-    if(pushedConversationRef.current.get(thread.id)===digest)continue;
-    pushedConversationRef.current.set(thread.id,digest);
-    try{
-     const body={title:thread.title,messages:thread.messages,folder:thread.folder||null,tags:thread.tags||[],pinned:Boolean(thread.pinned),archived:Boolean(thread.archived),version:thread.version||0};
-     const request=()=>fetch(activeSession.base_url+"/v1/conversations/"+encodeURIComponent(thread.id),{
-      method:"PUT",headers:{"Authorization":"Bearer "+activeSession.access_token,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)
-     });
-     let response=await request();
-     if(response.status===401){activeSession=await refreshToken(activeSession);response=await request();}
-     const data=await response.json().catch(()=>({}));
-     if(response.status===409){
-      hasConflict=true;setCloudSyncStatus("conflict");
-      setNotice("Cette conversation a été modifiée sur un autre appareil. Recharge-la avant de continuer pour éviter un écrasement.");
+    if(pushedConversationRef.current.get(thread.id)!==digest){
+     try{
+      const body={title:thread.title,messages:thread.messages,folder:thread.folder||null,tags:thread.tags||[],pinned:Boolean(thread.pinned),archived:Boolean(thread.archived),version:thread.version||0};
+      const request=()=>fetch(activeSession.base_url+"/v1/conversations/"+encodeURIComponent(thread.id),{
+       method:"PUT",headers:{"Authorization":"Bearer "+activeSession.access_token,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)
+      });
+      let response=await request();
+      if(response.status===401){activeSession=await refreshToken(activeSession);response=await request();}
+      const data=await response.json().catch(()=>({}));
+      if(response.status===409){
+       hasConflict=true;setCloudSyncStatus("conflict");
+       setNotice("Cette conversation a été modifiée sur un autre appareil. Recharge-la avant de continuer pour éviter un écrasement.");
+       continue;
+      }
+      if(!response.ok)throw new Error(apiError(data));
+      const nextVersion=Number(data.version)||thread.version||1;
+      const serverUpdated=Date.parse(data.updated_at)||thread.updated;
+      pushedConversationRef.current.set(thread.id,String(serverUpdated)+":"+String(nextVersion));
+      setThreads(items=>items.map(item=>item.id===thread.id&&item.updated===thread.updated?{...item,version:nextVersion,updated:serverUpdated}:item));
+     }catch{
+      hasSyncError=true;
+      pushedConversationRef.current.delete(thread.id);
       continue;
      }
-     if(!response.ok)throw new Error(apiError(data));
-     const nextVersion=Number(data.version)||thread.version||1;
-     const serverUpdated=Date.parse(data.updated_at)||thread.updated;
-     pushedConversationRef.current.set(thread.id,String(serverUpdated)+":"+String(nextVersion));
-     setThreads(items=>items.map(item=>item.id===thread.id&&item.updated===thread.updated?{...item,version:nextVersion,updated:serverUpdated}:item));
-     for(const message of thread.messages){
-      for(const attachment of message.attachments||[]){
-       if(cancelled||attachment.unavailable)continue;
-       const blob=await readAttachment(attachmentOwner(activeSession),attachment.id).catch(()=>null);
-       if(!blob)continue;
-       const attachmentKey=thread.id+":"+attachment.id;
-       const attachmentDigest=blob.size+":"+blob.type;
-       if(pushedAttachmentRef.current.get(attachmentKey)===attachmentDigest)continue;
-       const kind=attachment.kind||(blob.type.startsWith("image/")?"image":attachment.extension.toLowerCase()==="pdf"?"pdf":"text");
-       try{
-        const upload=()=>fetch(activeSession.base_url+"/v1/conversations/"+encodeURIComponent(thread.id)+"/attachments/"+encodeURIComponent(attachment.id),{
-         method:"PUT",
-         headers:{"Authorization":"Bearer "+activeSession.access_token,"Content-Type":"application/json","Accept":"application/json"},
-         body:JSON.stringify({name:attachment.name,mime_type:kind==="image"?"image/webp":"text/plain",kind,content_base64:awaitBlobBase64})
-        });
-        const awaitBlobBase64=await blobToBase64(blob);
-        let uploadResponse=await upload();
-        if(uploadResponse.status===401){activeSession=await refreshToken(activeSession);uploadResponse=await upload();}
-        if(!uploadResponse.ok){
-         setCloudSyncStatus("offline");
-         setNotice("La conversation est synchronisée, mais le fichier « "+attachment.name+" » n’a pas pu être envoyé au Cloud.");
-         continue;
-        }
-        pushedAttachmentRef.current.set(attachmentKey,attachmentDigest);
-       }catch{
-        setCloudSyncStatus("offline");
+    }
+
+    for(const message of thread.messages){
+     for(const attachment of message.attachments||[]){
+      if(cancelled||attachment.unavailable)continue;
+      const blob=await readAttachment(attachmentOwner(activeSession),attachment.id).catch(()=>null);
+      if(!blob)continue;
+      const attachmentKey=thread.id+":"+attachment.id;
+      const attachmentDigest=blob.size+":"+blob.type;
+      if(pushedAttachmentRef.current.get(attachmentKey)===attachmentDigest)continue;
+      const kind=attachment.kind||(blob.type.startsWith("image/")?"image":attachment.extension.toLowerCase()==="pdf"?"pdf":"text");
+      try{
+       const attachmentContent=await blobToBase64(blob);
+       const upload=()=>fetch(activeSession.base_url+"/v1/conversations/"+encodeURIComponent(thread.id)+"/attachments/"+encodeURIComponent(attachment.id),{
+        method:"PUT",
+        headers:{"Authorization":"Bearer "+activeSession.access_token,"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({name:attachment.name,mime_type:kind==="image"?"image/webp":"text/plain",kind,content_base64:attachmentContent})
+       });
+       let uploadResponse=await upload();
+       if(uploadResponse.status===401){activeSession=await refreshToken(activeSession);uploadResponse=await upload();}
+       if(!uploadResponse.ok){
+        hasSyncError=true;
+        setNotice("La conversation est synchronisée, mais le fichier « "+attachment.name+" » n’a pas pu être envoyé au Cloud.");
+        continue;
        }
+       pushedAttachmentRef.current.set(attachmentKey,attachmentDigest);
+      }catch{
+       hasSyncError=true;
       }
      }
-    }catch{
-     pushedConversationRef.current.delete(thread.id);
-     setCloudSyncStatus("offline");
     }
    }
-   if(!cancelled&&!hasConflict)setCloudSyncStatus("synced");
+   if(!cancelled){
+    if(hasConflict)setCloudSyncStatus("conflict");
+    else if(hasSyncError){
+     setCloudSyncStatus("offline");
+     retryTimer=window.setTimeout(()=>setSyncRetryTick(value=>value+1),15000);
+    }else setCloudSyncStatus("synced");
+   }
   },700);
-  return()=>{cancelled=true;window.clearTimeout(timer);};
- },[threads,auth,cloudSyncReady]);
+  return()=>{
+   cancelled=true;
+   window.clearTimeout(timer);
+   if(retryTimer!==undefined)window.clearTimeout(retryTimer);
+  };
+ },[threads,auth,cloudSyncReady,syncRetryTick]);
 
  useEffect(()=>{
   if(workspace==="lupus"){endRef.current?.scrollIntoView({behavior:"smooth",block:"end"});return;}
