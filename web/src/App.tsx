@@ -663,7 +663,7 @@ async function reloadConflictFromCloud(threadId:string){
    if(!response.ok)throw new Error(apiError(data));
    if(!data.access_token||!data.refresh_token)throw new Error("Le serveur n'a pas créé de session invitée.");
    // Guest credentials remain in memory only: refreshing the page starts a new session.
-   setAuth({base_url:DEFAULT_API,access_token:data.access_token,refresh_token:data.refresh_token,user:data.user||{role:"guest"}});
+   const guestSession={base_url:DEFAULT_API,access_token:data.access_token,refresh_token:data.refresh_token,user:data.user||{role:"guest"}};authRef.current=guestSession;setAuth(guestSession);
    setThreads([]);setActive(null);setDraft("");
   }catch(err){setAuthError(err instanceof Error?err.message:"Mode invité indisponible.");}
   finally{setGuestBusy(false);}
@@ -678,10 +678,10 @@ async function reloadConflictFromCloud(threadId:string){
    if(register){setRegister(false);setNotice("Compte créé. Connecte-toi pour continuer.");setPassword("");return;}
    const next={base_url:base,access_token:data.access_token,refresh_token:data.refresh_token,user:data.user||{email:email.trim()}};
    if(!next.access_token||!next.refresh_token)throw new Error("Réponse du serveur incomplète.");
-   sessionStorage.setItem("zc.web.auth",JSON.stringify(next));setThreads(loadThreadsFor(next.user));setActive(null);setAuth(next);setPassword("");
+   sessionStorage.setItem("zc.web.auth",JSON.stringify(next));setThreads(loadThreadsFor(next.user));setActive(null);authRef.current=next;setAuth(next);setPassword("");
   }catch(err){setAuthError(err instanceof Error?err.message:"Connexion impossible.");}finally{setAuthBusy(false);}
  }
- function logout(){discardPendingAttachments();chatAbortRef.current?.abort();chatAbortRef.current=null;lupusAbortRef.current?.abort();lupusAbortRef.current=null;approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);setChatError("");setPendingAttachments([]);setEditingMessageId(null);setDraft("");lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);}
+ function logout(){authRef.current=null;discardPendingAttachments();chatAbortRef.current?.abort();chatAbortRef.current=null;lupusAbortRef.current?.abort();lupusAbortRef.current=null;approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);setChatError("");setPendingAttachments([]);setEditingMessageId(null);setDraft("");lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);}
  async function refreshToken(a:Auth):Promise<Auth>{
   const token=a.refresh_token;
   const existing=refreshPromisesRef.current.get(token);
