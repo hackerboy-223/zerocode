@@ -85,6 +85,11 @@ The access/refresh tokens are stored in the user's ZeroCode configuration direct
 - `GET /v1/auth/me`, `GET /v1/auth/devices`, `DELETE /v1/auth/devices/{id}`
 - `GET /v1/client/config`
 - `POST /v1/chat/completions` (OpenAI-compatible request body and SSE streaming)
+- `GET /v1/conversations`, `PUT /v1/conversations/{id}`, `DELETE /v1/conversations/{id}` (per-user, versioned conversation synchronization)
+- `GET/PUT /v1/conversations/{id}/attachments/{attachment_id}`, `GET/DELETE` on the same path, and `GET /v1/conversations/{id}/attachments` (owner-scoped attachment transfer)
+- Conversation sync is limited to 100 records per account and 512 KiB per conversation. Updates use optimistic versions and return HTTP 409 when another device changed the record.
+- Attachment storage allows up to 3 files per conversation, 32 KiB total extracted text/PDF and 48 KiB total compressed WebP images. Blob content is Fernet-encrypted at rest; guest sessions remain device-local.
+- The Docker startup command runs `alembic upgrade head` before Uvicorn. Production schema changes are applied by migrations; `AUTO_CREATE_SCHEMA` remains disabled.
 - Admin: `GET/POST /v1/admin/providers`, `PATCH /v1/admin/providers/{id}`
 - Admin: `GET/POST /v1/admin/models`, `PATCH /v1/admin/models/{id}`
 - Admin: `GET/PUT /v1/admin/routing`, `PATCH /v1/admin/client-config`
