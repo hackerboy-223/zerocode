@@ -423,3 +423,103 @@ def test_conversation_sync_rejects_oversized_messages(client):
         "version": 0,
     }
     assert client.put("/v1/conversations/thread-large", headers=headers, json=payload).status_code == 422
+
+
+
+def test_conversation_attachments_sync_and_enforce_ownership(client):
+    import base64
+
+    owner_headers = _create_conversation_user(client, "attachment-owner@example.com")
+    other_headers = _create_conversation_user(client, "attachment-other@example.com")
+    payload = {
+        "title": "Fichiers du projet",
+        "messages": [{"id": "m1", "role": "user", "content": "Analyse ces fichiers"}],
+        "version": 0,
+    }
+    assert client.put(
+        "/v1/conversations/attachments-thread",
+        headers=owner_headers,
+        json=payload,
+    ).status_code == 200
+
+    raw_content = b"print('ZeroCode')\n"
+    upload_payload = {
+        "name": "main.py",
+        "mime_type": "text/plain",
+        "kind": "text",
+        "content_base64": base64.b64encode(raw_content).decode("ascii"),
+    }
+    uploaded = client.put(
+        "/v1/conversations/attachments-thread/attachments/file-01",
+        headers=owner_headers,
+        json=upload_payload,
+    )
+    assert uploaded.status_code == 200
+    assert uploaded.json()["size"] == len(raw_content)
+
+    listed = client.get(
+        "/v1/conversations/attachments-thread/attachments",
+        headers=owner_headers,
+    )
+    assert listed.status_code == 200
+    assert listed.json()[0]["name"] == "main.py"
+    assert "content_base64" not in listed.json()[0]
+
+    downloaded = client.get(
+        "/v1/conversations/attachments-thread/attachments/file-01",
+        headers=owner_headers,
+    )
+    assert downloaded.status_code == 200
+    assert base64.b64decode(downloaded.json()["content_base64"]) == raw_content
+
+    assert client.get(
+        "/v1/conversations/attachments-thread/attachments/file-01",
+        headers=other_headers,
+    ).status_code == 404
+    assert client.get(
+        "/v1/conversations/attachments-thread/attachments",
+        headers=other_headers,
+    ).status_code == 404
+
+    invalid = dict(upload_payload, content_base64="not-base64")
+    assert client.put(
+        "/v1/conversations/attachments-thread/attachments/file-02",
+        headers=owner_headers,
+        json=invalid,
+    ).status_code == 422
+
+    too_large = dict(
+        upload_payload,
+        content_base64=base64.b64encode(b"x" * (32 * 1024 + 1)).decode("ascii"),
+    )
+    assert client.put(
+        "/v1/conversations/attachments-thread/attachments/file-03",
+        headers=owner_headers,
+        json=too_large,
+    ).status_code == 413
+
+    assert client.delete(
+        "/v1/conversations/attachments-thread",
+        headers=owner_headers,
+    ).status_code == 200
+    assert client.get(
+        "/v1/conversations/attachments-thread/attachments",
+        headers=owner_headers,
+    ).status_code == 404
+
+
+def test_guest_cannot_upload_conversation_attachments(client):
+    guest = client.post("/v1/auth/guest")
+    headers = {"Authorization": f"Bearer {guest.json()['access_token']}"}
+    payload = {
+        "name": "notes.txt",
+        "mime_type": "text/plain",
+        "kind": "text",
+        "content_base64": "SGVsbG8=",
+    }
+    response = client.put(
+        "/v1/conversations/guest-thread/attachments/file-01",
+        headers=headers,
+        json=payload,
+    )
+    assert response.status_code == 403
