@@ -457,6 +457,16 @@ def test_conversation_attachments_sync_and_enforce_ownership(client):
     assert uploaded.status_code == 200
     assert uploaded.json()["size"] == len(raw_content)
 
+    from app.database import SessionLocal
+    from app.models import ConversationAttachment
+    from app.security import decrypt_secret
+
+    with SessionLocal() as db:
+        stored = db.get(ConversationAttachment, "file-01")
+        assert stored is not None
+        assert stored.content != raw_content
+        assert decrypt_secret(stored.content.decode("ascii")) == upload_payload["content_base64"]
+
     listed = client.get(
         "/v1/conversations/attachments-thread/attachments",
         headers=owner_headers,
