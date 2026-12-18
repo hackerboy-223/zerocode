@@ -147,7 +147,7 @@ export default function App(){
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
  const [chatError,setChatError]=useState(""); const [cloudSyncReady,setCloudSyncReady]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState<"local"|"loading"|"synced"|"syncing"|"offline"|"conflict">("local"); const [syncRetryTick,setSyncRetryTick]=useState(0); const [syncConflicts,setSyncConflicts]=useState<Record<string,number>>({}); const [syncConflictPanelOpen,setSyncConflictPanelOpen]=useState(false);
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
- const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const pushedAttachmentRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set());
+ const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const pushedAttachmentRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set()); const inFlightConversationSyncRef=useRef<Map<string,Promise<void>>>(new Map());
  const current=threads.find(t=>t.id===active)||null;
  const presetOwnerKey=promptPresetStorageKey(auth?.user,workspace);
  const promptPresets=presetStore[presetOwnerKey]||[];
@@ -300,6 +300,8 @@ async function reloadConflictFromCloud(threadId:string){
   const thread=threads.find(item=>item.id===threadId);if(!thread)return;
   if(!window.confirm("Supprimer définitivement « "+thread.title+" » ?"))return;
   deletedConversationRef.current.add(threadId);
+  const pendingSync=inFlightConversationSyncRef.current.get(threadId);
+  if(pendingSync)await pendingSync.catch(()=>{});
   if(auth&&auth.user.role!=="guest"){
    try{
     let session=auth;
@@ -505,7 +507,7 @@ async function reloadConflictFromCloud(threadId:string){
      const localVersion=Number(current.version)||0;
      const serverVersion=Number(remote.version)||1;
      if(current.updated>remote.updated){
-      if(localVersion>0&&localVersion!==serverVersion){
+      if(localVersion!==serverVersion){
        versionConflicts[current.id]=serverVersion;
        return current;
       }
@@ -548,7 +550,7 @@ async function reloadConflictFromCloud(threadId:string){
     if(syncConflicts[thread.id]!==undefined||deletedConversationRef.current.has(thread.id)||!thread.messages.length)continue;
     const digest=String(thread.updated)+":"+String(thread.version||0);
     if(pushedConversationRef.current.get(thread.id)!==digest){
-     try{
+     const syncTask=(async()=>{
       const body={title:thread.title,messages:thread.messages,folder:thread.folder||null,tags:thread.tags||[],pinned:Boolean(thread.pinned),archived:Boolean(thread.archived),version:thread.version||0};
       const request=()=>fetch(activeSession.base_url+"/v1/conversations/"+encodeURIComponent(thread.id),{
        method:"PUT",headers:{"Authorization":"Bearer "+activeSession.access_token,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)
@@ -561,17 +563,22 @@ async function reloadConflictFromCloud(threadId:string){
        const detail=data?.detail;const remoteVersion=Number(detail?.server_version);const deletedOnServer=typeof detail==="string"&&detail.toLowerCase().includes("does not exist");
        setSyncConflicts(items=>({...items,[thread.id]:Number.isFinite(remoteVersion)?remoteVersion:deletedOnServer?0:(Number(thread.version)||1)}));
        setNotice("Cette conversation a été modifiée sur un autre appareil. Choisis quelle version conserver.");
-       continue;
+       return;
       }
       if(!response.ok)throw new Error(apiError(data));
       const nextVersion=Number(data.version)||thread.version||1;
       const serverUpdated=Date.parse(data.updated_at)||thread.updated;
       pushedConversationRef.current.set(thread.id,String(serverUpdated)+":"+String(nextVersion));
       setThreads(items=>items.map(item=>item.id===thread.id&&item.updated===thread.updated?{...item,version:nextVersion,updated:serverUpdated}:item));
-     }catch{
+     })();
+     inFlightConversationSyncRef.current.set(thread.id,syncTask);
+     try{await syncTask;}
+     catch{
       hasSyncError=true;
       pushedConversationRef.current.delete(thread.id);
       continue;
+     }finally{
+      if(inFlightConversationSyncRef.current.get(thread.id)===syncTask)inFlightConversationSyncRef.current.delete(thread.id);
      }
     }
 
