@@ -32,3 +32,40 @@
 .write-approve:hover{background:#9b86e8}
 .write-reject:hover{background:#ffffff12}
 @media(max-width:760px){.agent-welcome>.workspace-connect{margin-top:15px}.write-approval{width:calc(100% - 20px);padding:11px}.write-approval-head{align-items:flex-start}.write-approval-actions button{flex:1;justify-content:center}}
+
+
+/* Chat core: quiet neutral surfaces and explicit transport status. */
+:root{
+  --bg:#090a0c;
+  --panel:#111317;
+  --panel-2:#171a1f;
+  --line:rgba(255,255,255,.085);
+  --muted:#a1a1aa;
+  --text:#f4f4f5;
+  --blue:#d4d4d8;
+  --blue-strong:#e5e7eb;
+  --lupus:#c4c4cc;
+}
+.brand-mark{background:linear-gradient(145deg,#34373d,#1b1d21);border-color:#ffffff20;color:#f4f4f5;box-shadow:inset 0 1px #ffffff20}
+.welcome-symbol{background:#202328;border-color:#ffffff1b;color:#e4e4e7;box-shadow:inset 0 1px #ffffff12}
+.welcome h1 em{color:#e4e4e7}
+.welcome-eyebrow{color:#a1a1aa}
+.eyebrow span,.model-chip span{background:#a1a1aa;box-shadow:none}
+.welcome-divider{background:#4b4f56}
+.suggestion{background:#15171b;border-color:#ffffff14}
+.suggestion:hover{background:#1c1f24;border-color:#ffffff30;box-shadow:0 12px 30px #0003}
+.suggestion>span{background:#25292f;color:#e4e4e7}
+.welcome-foot button{color:#d4d4d8}
+.message-avatar{background:#282b30;color:#e4e4e7}
+.message.user .message-avatar{background:#25272c;color:#d4d4d8}
+.send-btn{background:#e5e7eb;color:#111318;box-shadow:none}
+.send-btn:hover{filter:brightness(.94);transform:translateY(-1px)}
+.send-btn:disabled{opacity:.35}
+.stop-btn{background:#342528;color:#f0c5c8;border:1px solid #8f555c55;box-shadow:none}
+.stop-btn:hover{background:#442d31;filter:none}
+.chat-error{width:min(100%,820px);margin:0 auto 12px;padding:11px 14px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;border:1px solid #80565b66;border-radius:11px;background:#251b1e;color:#f0d8da}
+.chat-error b{display:block;font-size:11px;font-weight:700}
+.chat-error p{margin:4px 0 0;color:#d0b9bc;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.chat-error button{width:28px;height:28px;flex:0 0 auto;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:#d0b9bc}
+.chat-error button:hover{background:#ffffff10;color:#fff}
+@media(max-width:760px){.chat-error{width:calc(100% - 20px);margin-bottom:9px}}
