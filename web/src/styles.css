@@ -352,3 +352,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
 .tool-trace-output summary:hover{color:#f4f4f5}
 .tool-trace-output pre{max-height:250px;overflow:auto;margin:0;padding:10px 12px;border-top:1px solid #ffffff0c;background:#0c0e11;color:#c4c4cc;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace}
 @media(max-width:760px){.tool-trace-head{gap:7px;padding:7px 8px}.tool-trace time{display:none}.tool-trace-status{font-size:8px}}
+
+.preset-toggle{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 9px;border:1px solid #ffffff16;border-radius:8px;background:#202328;color:#b9bec7;font-size:10px;white-space:nowrap}
+.preset-toggle:hover,.preset-toggle[aria-expanded=true]{background:#2a2e34;border-color:#ffffff35;color:#f4f4f5}
+.preset-panel{position:absolute;z-index:20;left:16px;bottom:calc(100% + 9px);width:min(390px,calc(100% - 32px));max-height:min(430px,65vh);overflow:auto;padding:9px;border:1px solid #ffffff20;border-radius:12px;background:#171a1f;box-shadow:0 18px 48px #000b}
+.preset-panel-head{display:flex;align-items:center;justify-content:space-between;padding:2px 3px 8px;color:#e4e4e7;font-size:11px}
+.preset-panel-head button{width:25px;height:25px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#a1a1aa}
+.preset-panel-head button:hover{background:#ffffff0d;color:#fff}
+.preset-empty{padding:9px 4px;color:#858b95;font-size:10px}
+.preset-row{display:flex;align-items:center;gap:5px;border-top:1px solid #ffffff0d}
+.preset-use{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px;padding:9px 6px;border:0;border-radius:6px;background:transparent;color:#d4d4d8;text-align:left}
+.preset-use:hover{background:#ffffff08}
+.preset-use b{font-size:10px;font-weight:650}
+.preset-use small{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#858b95;font-size:9px;line-height:1.4}
+.preset-delete{width:28px;height:28px;flex:0 0 auto;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#858b95}
+.preset-delete:hover{background:#43282b;color:#dfa6aa}
+.preset-save-form{display:grid;gap:6px;padding:9px 3px 2px;border-top:1px solid #ffffff16}
+.preset-save-form input{height:32px;min-width:0;padding:0 9px;border:1px solid #ffffff1b;border-radius:7px;background:#0d0f12;color:#f4f4f5;font-size:10px}
+.preset-save-form button{min-height:32px;border:1px solid #ffffff20;border-radius:7px;background:#e4e4e7;color:#111318;font-size:10px;font-weight:650}
+.preset-save-form button:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:760px){.preset-toggle{height:36px;padding:0 8px}.preset-panel{left:10px;width:calc(100% - 20px)}}
