@@ -133,7 +133,7 @@ export default function App(){
   const handleShortcuts=(event:globalThis.KeyboardEvent)=>{
    const modifier=event.metaKey||event.ctrlKey;
    if(modifier&&event.key.toLowerCase()==="k"){
-    event.preventDefault();setSearchOpen(true);setMobileNav(true);
+    event.preventDefault();setWorkspace("chat");setSearchOpen(true);setMobileNav(true);
     window.setTimeout(()=>searchInputRef.current?.focus(),0);
    }else if(modifier&&event.shiftKey&&event.key.toLowerCase()==="o"){
     event.preventDefault();setWorkspace("chat");newThread();
@@ -318,7 +318,7 @@ export default function App(){
   <aside className={"sidebar "+(mobileNav?"sidebar-open":"")}>
    <div className="side-brand"><span className="brand-mark"><Code2 size={17}/></span><b>ZeroCode</b><span className="brand-edition">STUDIO</span><button className="icon-btn mobile-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
    <button className="new-chat" onClick={()=>{setWorkspace("chat");newThread();}}><SquarePen size={16}/> Nouvelle conversation <span>⌘ ⇧ O</span></button>
-   <button className="search-chat" type="button" onClick={()=>{setSearchOpen(true);window.setTimeout(()=>searchInputRef.current?.focus(),0);}}><Search size={15}/> Rechercher <span>⌘ K</span></button>
+   <button className="search-chat" type="button" onClick={()=>{setWorkspace("chat");setSearchOpen(true);window.setTimeout(()=>searchInputRef.current?.focus(),0);}}><Search size={15}/> Rechercher <span>⌘ K</span></button>
    {searchOpen&&<div className="side-search"><Search size={14}/><input ref={searchInputRef} aria-label="Rechercher dans les conversations" value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder="Rechercher un message…"/><button type="button" onClick={()=>{setSearchOpen(false);setSearchQuery("");}} aria-label="Fermer la recherche"><X size={14}/></button></div>}
    <div className="side-label">ESPACE DE TRAVAIL</div>
    <button className={"side-link "+(workspace==="chat"?"active":"")} onClick={()=>{setWorkspace("chat");setMobileNav(false);}}><MessageSquarePlus size={16}/> Chat <span className="nav-caption">Discussion</span></button>
