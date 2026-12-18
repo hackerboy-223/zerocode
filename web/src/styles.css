@@ -282,3 +282,27 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
 .scroll-bottom{position:absolute;z-index:3;right:28px;bottom:22px;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;border:1px solid #ffffff24;border-radius:18px;background:#24272c;color:#e4e4e7;box-shadow:0 6px 22px #0008;font-size:10px;transition:background .15s,border-color .15s,transform .15s}
 .scroll-bottom:hover{background:#30343b;border-color:#ffffff45;transform:translateY(-1px)}
 @media(max-width:760px){.scroll-bottom{right:17px;bottom:16px;min-height:38px;padding:0 13px}}
+
+
+/* Local text/code attachments */
+.attachment-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.attach-button{width:32px;height:32px;flex:0 0 auto;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#a1a1aa;transition:background .14s,color .14s}
+.attach-button:hover:not(:disabled){background:#ffffff0c;color:#f4f4f5}
+.attach-button:disabled{opacity:.32;cursor:not-allowed}
+.attachment-list{display:flex;flex-wrap:wrap;gap:7px;min-width:0;margin:8px 0 2px}
+.attachment-card{width:min(100%,230px);min-width:0;min-height:43px;display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid #ffffff18;border-radius:9px;background:#1a1d21;color:#bfc3ca}
+.attachment-card>svg{flex:0 0 auto;color:#a1a1aa}
+.attachment-card-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.attachment-card-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e4e4e7;font-size:10px;font-weight:600}
+.attachment-card-copy small{color:#858b95;font-size:9px}
+.attachment-card>button{width:25px;height:25px;flex:0 0 auto;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#858b95}
+.attachment-card>button:hover{background:#ffffff0d;color:#f4f4f5}
+.attachment-reading{border-color:#ffffff28}
+.attachment-error{border-color:#84565d70;background:#251b1e}
+.attachment-error>svg,.attachment-error .attachment-card-copy small{color:#d99a9e}
+.message-content>.attachment-list{margin:0 0 9px}
+@media(max-width:760px){
+ .attachment-list{gap:6px}
+ .attachment-card{width:min(100%,205px)}
+ .attach-button{width:36px;height:36px}
+}
