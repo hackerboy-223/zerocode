@@ -4,6 +4,10 @@ const STORE_NAME = "attachments";
 
 let databasePromise: Promise<IDBDatabase> | null = null;
 
+// Guest attachments are intentionally memory-only and disappear with this page session.
+const guestAttachments = new Map<string, Blob>();
+const isGuestOwner = (owner: string) => owner.startsWith("guest:");
+
 function openDatabase(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") {
     return Promise.reject(new Error("Le stockage local des pièces jointes n'est pas disponible dans ce navigateur."));
@@ -33,6 +37,10 @@ function openDatabase(): Promise<IDBDatabase> {
 }
 
 export async function saveAttachment(owner: string, id: string, content: Blob): Promise<void> {
+  if (isGuestOwner(owner)) {
+    guestAttachments.set(owner + ":" + id, content);
+    return;
+  }
   const database = await openDatabase();
 
   await new Promise<void>((resolve, reject) => {
@@ -45,6 +53,7 @@ export async function saveAttachment(owner: string, id: string, content: Blob): 
 }
 
 export async function readAttachment(owner: string, id: string): Promise<Blob | null> {
+  if (isGuestOwner(owner)) return guestAttachments.get(owner + ":" + id) ?? null;
   const database = await openDatabase();
 
   return new Promise((resolve, reject) => {
@@ -56,6 +65,10 @@ export async function readAttachment(owner: string, id: string): Promise<Blob | 
 }
 
 export async function removeAttachment(owner: string, id: string): Promise<void> {
+  if (isGuestOwner(owner)) {
+    guestAttachments.delete(owner + ":" + id);
+    return;
+  }
   const database = await openDatabase();
 
   await new Promise<void>((resolve, reject) => {
@@ -69,6 +82,10 @@ export async function removeAttachment(owner: string, id: string): Promise<void>
 
 export async function removeAttachments(owner: string, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
+  if (isGuestOwner(owner)) {
+    for (const id of ids) guestAttachments.delete(owner + ":" + id);
+    return;
+  }
   const database = await openDatabase();
 
   await new Promise<void>((resolve, reject) => {
