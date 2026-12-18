@@ -135,7 +135,7 @@ export default function App(){
  const [guestBusy,setGuestBusy]=useState(false);
  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
  const [register,setRegister]=useState(false); const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
- const [threads,setThreads]=useState<Thread[]>(()=>loadThreadsFor(readAuth()?.user));
+ const [threads,setThreads]=useState<Thread[]>(()=>loadThreadsFor(readAuth()?.user)); const threadsRef=useRef<Thread[]>([]); threadsRef.current=threads;
  const [active,setActive]=useState<string|null>(null); const [draft,setDraft]=useState(""); const [busy,setBusy]=useState(false); const [pendingAttachments,setPendingAttachments]=useState<ChatAttachment[]>([]);
  const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false); const lupusAbortRef=useRef<AbortController|null>(null); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
@@ -171,7 +171,7 @@ async function reloadConflictFromCloud(threadId:string){
    const payload=await response.json().catch(()=>[]);
    if(!response.ok)throw new Error(apiError(payload));
    const remote=(Array.isArray(payload)?payload:[]).find((item:any)=>item?.id===threadId);
-   if(!remote)throw new Error("Conversation introuvable dans le Cloud.");
+   if(!remote)throw new Error("Cette conversation a été supprimée du Cloud. Choisis « Garder ma version » pour la restaurer.");
    const restored:Thread={
     id:remote.id,title:String(remote.title||"Nouvelle conversation"),
     messages:(remote.messages||[]).map((message:any)=>({...message,attachments:Array.isArray(message.attachments)?message.attachments.map((attachment:any)=>({...attachment,status:"error",unavailable:true})):undefined})),
@@ -186,7 +186,8 @@ async function reloadConflictFromCloud(threadId:string){
   }catch(error){setNotice(error instanceof Error?error.message:"Impossible de recharger la version Cloud.");}
  }
  function keepLocalConflictVersion(threadId:string){
-  const serverVersion=syncConflicts[threadId];if(!serverVersion)return;
+  const serverVersion=syncConflicts[threadId];if(serverVersion===undefined)return;
+  deletedConversationRef.current.delete(threadId);
   pushedConversationRef.current.delete(threadId);
   setThreads(items=>items.map(item=>item.id===threadId?{...item,version:serverVersion,updated:Date.now()}:item));
   setSyncConflicts(items=>{const next={...items};delete next[threadId];return next;});
@@ -472,6 +473,18 @@ async function reloadConflictFromCloud(threadId:string){
      tags:Array.isArray(item.tags)?item.tags.filter((tag:any)=>typeof tag==="string"):[],
      version:Number(item.version)||1
     }));
+    const localSnapshot=threadsRef.current;
+    const remoteIds=new Set(remoteThreads.map(thread=>thread.id));
+    const deletedRemotely=localSnapshot.filter(thread=>Boolean(thread.version)&&!remoteIds.has(thread.id));
+    for(const thread of deletedRemotely){
+     deletedConversationRef.current.add(thread.id);
+     pushedConversationRef.current.delete(thread.id);
+     for(const message of thread.messages){
+      const attachmentIds=(message.attachments||[]).map(item=>item.id);
+      if(attachmentIds.length)void removeAttachments(attachmentOwner(auth),attachmentIds).catch(()=>{});
+     }
+     setSyncConflicts(items=>{const next={...items};delete next[thread.id];return next;});
+    }
     setThreads(local=>{
      const localById=new Map(local.map(thread=>[thread.id,thread]));
      const merged=remoteThreads.map(remote=>{
@@ -480,7 +493,8 @@ async function reloadConflictFromCloud(threadId:string){
       localById.delete(remote.id);
       return current.updated>remote.updated?{...current,version:remote.version}:{...remote,messages:current.version===remote.version?current.messages:remote.messages};
      });
-     return [...merged,...localById.values()].sort((a,b)=>b.updated-a.updated);
+     const unsyncedLocal=[...localById.values()].filter(thread=>!thread.version);
+     return [...merged,...unsyncedLocal].sort((a,b)=>b.updated-a.updated);
     });
     setCloudSyncStatus("synced");
    }catch(error){
@@ -516,7 +530,8 @@ async function reloadConflictFromCloud(threadId:string){
       const data=await response.json().catch(()=>({}));
       if(response.status===409){
        hasConflict=true;setCloudSyncStatus("conflict");
-       setSyncConflicts(items=>({...items,[thread.id]:Number(data?.detail?.server_version)||Number(thread.version)||1}));
+       const detail=data?.detail;const remoteVersion=Number(detail?.server_version);const deletedOnServer=typeof detail==="string"&&detail.toLowerCase().includes("does not exist");
+       setSyncConflicts(items=>({...items,[thread.id]:Number.isFinite(remoteVersion)?remoteVersion:deletedOnServer?0:(Number(thread.version)||1)}));
        setNotice("Cette conversation a été modifiée sur un autre appareil. Choisis quelle version conserver.");
        continue;
       }
