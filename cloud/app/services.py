@@ -632,7 +632,10 @@ async def proxy_chat(
                     delivered_bytes = False
                     try:
                         async for chunk in stream_candidate(route):
-                            delivered_bytes = True
+                            if chunk.startswith(b"data:"):
+                                event_data = chunk[5:].strip()
+                                if event_data and event_data != b"[DONE]":
+                                    delivered_bytes = True
                             yield chunk
                         return
                     except UpstreamError as exc:

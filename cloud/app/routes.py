@@ -215,6 +215,7 @@ def client_config(principal: CurrentPrincipal, db: DbSession) -> dict:
         raise HTTPException(status_code=503, detail="Remote client configuration is disabled")
     models = db.scalars(
         select(ModelRoute)
+        .options(joinedload(ModelRoute.provider))
         .join(Provider)
         .where(ModelRoute.is_enabled.is_(True), Provider.is_enabled.is_(True))
         .order_by(ModelRoute.priority)
