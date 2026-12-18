@@ -571,3 +571,38 @@ def test_guest_cannot_upload_conversation_attachments(client):
         json=payload,
     )
     assert response.status_code == 403
+
+
+
+def test_deleted_conversation_stale_device_can_explicitly_restore_local_copy(client):
+    headers = _create_conversation_user(client, "conversation-restore@example.com")
+    original = {
+        "title": "Travail hors ligne",
+        "messages": [{"id": "m1", "role": "user", "content": "Version locale à préserver"}],
+        "version": 0,
+    }
+    created = client.put("/v1/conversations/restore-thread", headers=headers, json=original)
+    assert created.status_code == 200
+    assert created.json()["version"] == 1
+
+    assert client.delete("/v1/conversations/restore-thread", headers=headers).status_code == 200
+    stale_update = dict(original, title="Modification hors ligne", version=1)
+    conflict = client.put(
+        "/v1/conversations/restore-thread",
+        headers=headers,
+        json=stale_update,
+    )
+    assert conflict.status_code == 409
+    assert "does not exist" in conflict.json()["detail"]
+
+    explicit_restore = dict(stale_update, version=0)
+    restored = client.put(
+        "/v1/conversations/restore-thread",
+        headers=headers,
+        json=explicit_restore,
+    )
+    assert restored.status_code == 200
+    assert restored.json()["version"] == 1
+    listed = client.get("/v1/conversations", headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()[0]["title"] == "Modification hors ligne"
