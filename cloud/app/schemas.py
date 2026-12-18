@@ -39,6 +39,7 @@ class ModelCreate(BaseModel):
     priority: int = Field(default=100, ge=1, le=10000)
     supports_tools: bool = True
     supports_vision: bool = False
+    context_window: int | None = Field(default=None, ge=1024, le=2_000_000)
 
     @field_validator("task_types")
     @classmethod
@@ -54,6 +55,7 @@ class ModelPatch(BaseModel):
     priority: int | None = Field(default=None, ge=1, le=10000)
     supports_tools: bool | None = None
     supports_vision: bool | None = None
+    context_window: int | None = Field(default=None, ge=1024, le=2_000_000)
     is_enabled: bool | None = None
 
     @field_validator("task_types")

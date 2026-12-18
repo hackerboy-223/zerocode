@@ -229,6 +229,7 @@ def client_config(principal: CurrentPrincipal, db: DbSession) -> dict:
             {
                 "alias": item.alias,
                 "provider": item.provider.name,
+                "context_window": item.context_window,
                 "task_types": item.task_types,
                 "supports_tools": item.supports_tools,
                 "supports_vision": item.supports_vision,
@@ -738,6 +739,7 @@ def get_models(_: AdminPrincipal, db: DbSession) -> list[dict]:
             "priority": item.priority,
             "supports_tools": item.supports_tools,
             "supports_vision": item.supports_vision,
+            "context_window": item.context_window,
             "is_enabled": item.is_enabled,
         }
         for item in items

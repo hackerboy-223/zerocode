@@ -77,6 +77,7 @@ class ModelRoute(Base):
     priority: Mapped[int] = mapped_column(Integer, default=100)
     supports_tools: Mapped[bool] = mapped_column(Boolean, default=True)
     supports_vision: Mapped[bool] = mapped_column(Boolean, default=False)
+    context_window: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     provider: Mapped[Provider] = relationship(back_populates="models")
 

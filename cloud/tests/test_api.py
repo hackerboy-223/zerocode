@@ -80,6 +80,7 @@ def test_admin_can_configure_provider_model_and_routing(client, admin_headers, m
             "task_types": ["coding", "fast"],
             "priority": 10,
             "supports_tools": True,
+            "context_window": 131072,
         },
     )
     assert model.status_code == 201
@@ -88,6 +89,7 @@ def test_admin_can_configure_provider_model_and_routing(client, admin_headers, m
     assert public_config.status_code == 200
     selected = next(item for item in public_config.json()["models"] if item["alias"] == "coding-fast")
     assert selected["provider"] == "kilo"
+    assert selected["context_window"] == 131072
     assert "api_key" not in selected
 
     policy = client.put(
