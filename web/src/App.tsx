@@ -799,9 +799,10 @@ async function reloadConflictFromCloud(threadId:string){
   const history=[...lupusHistory.current,{role:"user",content:prompt}];
   lupusHistory.current=history;setLupusMessages(p=>[...p,user]);setDraft("");setLupusBusy(true);setLupusStatus("Analyse de la mission");
   try{
-   let session=auth;let finished=false;let toolCount=0;
+   let session=auth;let finished=false;let toolCount=0;let missionTimedOut=false;let requestTimeout:ReturnType<typeof window.setTimeout>|undefined;
    for(let step=0;step<8&&!finished&&!controller.signal.aborted;step++){
     const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:[{role:"system",content:LUPUS_SYSTEM_PROMPT},...history],...(workspaceHandle?{tools:LUPUS_TOOLS,tool_choice:"auto"}:{}),stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
+    requestTimeout=window.setTimeout(()=>{missionTimedOut=true;controller.abort();},120000);
     let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
     if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(apiError(d));}
     if(!response.body)throw new Error("Le flux de réponse n’est pas disponible.");
@@ -815,6 +816,7 @@ async function reloadConflictFromCloud(threadId:string){
     };
     while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split(/\r?\n/);buffer=lines.pop()||"";for(const line of lines)consumeLine(line);}
     buffer+=decoder.decode();if(buffer.trim())consumeLine(buffer);
+    if(requestTimeout!==undefined)window.clearTimeout(requestTimeout);requestTimeout=undefined;
     const toolCalls=Object.keys(toolParts).sort((a,b)=>Number(a)-Number(b)).map(key=>toolParts[Number(key)]).filter(call=>call.id&&call.function.name);
     if(toolCalls.length){
      update(answer);
@@ -867,7 +869,10 @@ async function reloadConflictFromCloud(threadId:string){
     history.push({role:"assistant",content:message});lupusHistory.current=history;setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);
    }
   }catch(error){
-   if(controller.signal.aborted){
+   if(missionTimedOut){
+    const message="**Délai dépassé :** le fournisseur n’a pas répondu en 2 minutes. Les résultats déjà reçus sont conservés.";
+    lupusHistory.current.push({role:"assistant",content:message});setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);
+   }else if(controller.signal.aborted){
     const message="Mission arrêtée. Les résultats déjà reçus sont conservés.";
     lupusHistory.current.push({role:"assistant",content:message});setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);
    }else{
@@ -875,6 +880,7 @@ async function reloadConflictFromCloud(threadId:string){
     lupusHistory.current.push({role:"assistant",content:message});setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);
    }
   }finally{
+   if(requestTimeout!==undefined)window.clearTimeout(requestTimeout);
    if(lupusAbortRef.current===controller)lupusAbortRef.current=null;
    setLupusBusy(false);setLupusStatus(workspaceHandle?"Projet prêt":"Aucun projet ouvert");inputRef.current?.focus();
   }
