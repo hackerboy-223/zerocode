@@ -263,3 +263,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
 
 .chat-metrics{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#858b95;font-size:9px;font-variant-numeric:tabular-nums}
 @media(max-width:760px){.chat-metrics{display:none}}
+
+
+/* Virtualized conversation viewport */
+.chat-stage{overflow:hidden;align-items:stretch}
+.conversation-virtual{width:min(100%,820px);height:100%;min-height:0;margin:0 auto;padding:26px 16px 12px;overflow:hidden}
+.conversation-virtual>div{height:100%}
+.virtual-item{padding-bottom:30px}
+.virtual-item .message{margin:0;min-width:0}
+.virtual-footer{min-height:8px;padding-bottom:14px}
+.virtual-footer .thinking{margin:0 0 10px 44px}
+@media(max-width:760px){
+ .conversation-virtual{padding:18px 10px 8px}
+ .virtual-item{padding-bottom:23px}
+}
