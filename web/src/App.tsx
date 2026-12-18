@@ -195,7 +195,11 @@ export default function App(){
    const exportMessages=await Promise.all(current.messages.map(async message=>{
     const attachments=await Promise.all((message.attachments||[]).map(async attachment=>{
      const blob=await readAttachment(owner,attachment.id);
-     return {...attachment,content:blob?await blob.text():null};
+     if(!blob)return {...attachment,content:null,data_url:null};
+     if(attachment.kind==="image"||blob.type.startsWith("image/")){
+      return {...attachment,content:null,data_url:await imageBlobToDataUrl(blob)};
+     }
+     return {...attachment,content:await blob.text(),data_url:null};
     }));
     return {...message,attachments:attachments.length?attachments:undefined};
    }));
@@ -211,6 +215,7 @@ export default function App(){
      message.content,
      "",
      ...(message.attachments||[]).flatMap(attachment=>{
+      if(attachment.data_url)return ["### Image : "+attachment.name,"","![ "+attachment.name+" ]("+attachment.data_url+")",""];
       if(attachment.content===null)return ["Pièce jointe indisponible sur cet appareil : "+attachment.name,""];
       const longest=Math.max(0,...(attachment.content.match(/`+/g)||[]).map((part:string)=>part.length));
       const fence="`".repeat(Math.max(3,longest+1));
