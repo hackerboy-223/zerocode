@@ -137,7 +137,7 @@ export default function App(){
  const [register,setRegister]=useState(false); const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
  const [threads,setThreads]=useState<Thread[]>(()=>loadThreadsFor(readAuth()?.user));
  const [active,setActive]=useState<string|null>(null); const [draft,setDraft]=useState(""); const [busy,setBusy]=useState(false); const [pendingAttachments,setPendingAttachments]=useState<ChatAttachment[]>([]);
- const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
+ const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false); const lupusAbortRef=useRef<AbortController|null>(null); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const [searchOpen,setSearchOpen]=useState(false); const [searchQuery,setSearchQuery]=useState("");
  const [presetStore,setPresetStore]=useState<Record<string,PromptPreset[]>>(()=>{const key=promptPresetStorageKey(readAuth()?.user);return {[key]:loadPromptPresets(key)};}); const [presetsOpen,setPresetsOpen]=useState(false); const [presetNameDraft,setPresetNameDraft]=useState("");
@@ -661,7 +661,7 @@ async function reloadConflictFromCloud(threadId:string){
    sessionStorage.setItem("zc.web.auth",JSON.stringify(next));setThreads(loadThreadsFor(next.user));setActive(null);setAuth(next);setPassword("");
   }catch(err){setAuthError(err instanceof Error?err.message:"Connexion impossible.");}finally{setAuthBusy(false);}
  }
- function logout(){discardPendingAttachments();chatAbortRef.current?.abort();chatAbortRef.current=null;setChatError("");setPendingAttachments([]);setEditingMessageId(null);setDraft("");approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);}
+ function logout(){discardPendingAttachments();chatAbortRef.current?.abort();chatAbortRef.current=null;lupusAbortRef.current?.abort();lupusAbortRef.current=null;approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);setChatError("");setPendingAttachments([]);setEditingMessageId(null);setDraft("");approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);}
  async function refreshToken(a:Auth):Promise<Auth>{
   const r=await fetch(a.base_url+"/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:a.refresh_token})});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Session expirée. Reconnecte-toi.");
@@ -781,19 +781,27 @@ async function reloadConflictFromCloud(threadId:string){
   catch(error){approvalResolver.current?.("ERREUR: écriture impossible : "+(error instanceof Error?error.message:"erreur inconnue"));}
   finally{approvalResolver.current=null;setPendingWrite(null);}
  }
+ function stopLupus(){
+  lupusAbortRef.current?.abort();
+  approvalResolver.current?.("REFUSÉ : mission arrêtée par l’utilisateur.");
+  approvalResolver.current=null;
+  setPendingWrite(null);
+  setLupusStatus("Arrêt de la mission");
+ }
  function rejectWorkspaceWrite(){
   approvalResolver.current?.("REFUSÉ : l’utilisateur n’a pas autorisé l’écriture de "+(pendingWrite?.path||"ce fichier")+".");
   approvalResolver.current=null;setPendingWrite(null);setLupusStatus("Modification refusée par l’utilisateur");
  }
  async function sendLupus(text=draft){
   const prompt=text.trim();if(!prompt||lupusBusy||!auth)return;
+  const controller=new AbortController();lupusAbortRef.current=controller;
   const user:Message={role:"user",content:prompt,id:makeId()};
   const history=[...lupusHistory.current,{role:"user",content:prompt}];
   lupusHistory.current=history;setLupusMessages(p=>[...p,user]);setDraft("");setLupusBusy(true);setLupusStatus("Analyse de la mission");
   try{
    let session=auth;let finished=false;let toolCount=0;
-   for(let step=0;step<8&&!finished;step++){
-    const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:[{role:"system",content:LUPUS_SYSTEM_PROMPT},...history],...(workspaceHandle?{tools:LUPUS_TOOLS,tool_choice:"auto"}:{}),stream:true,stream_options:{include_usage:true}})});
+   for(let step=0;step<8&&!finished&&!controller.signal.aborted;step++){
+    const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:[{role:"system",content:LUPUS_SYSTEM_PROMPT},...history],...(workspaceHandle?{tools:LUPUS_TOOLS,tool_choice:"auto"}:{}),stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
     let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
     if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(apiError(d));}
     if(!response.body)throw new Error("Le flux de réponse n’est pas disponible.");
@@ -819,6 +827,7 @@ async function reloadConflictFromCloud(threadId:string){
     history.push({role:"assistant",content:answer,...(toolCalls.length?{tool_calls:toolCalls}:{})});lupusHistory.current=history;
     if(!toolCalls.length){finished=true;if(!answer.trim())update("Je n’ai reçu aucun contenu exploitable. Réessaie ou vérifie la configuration du modèle.");break;}
     for(const call of toolCalls){
+     if(controller.signal.aborted)break;
      toolCount++;if(toolCount>20)throw new Error("Limite de sécurité atteinte : 20 appels d’outils maximum par mission.");
      let args:any;try{args=JSON.parse(call.function.arguments||"{}");}catch{args={};}
      const toolStartedAt=performance.now();
@@ -849,11 +858,26 @@ async function reloadConflictFromCloud(threadId:string){
     }
     setLupusStatus("Analyse des résultats");
    }
-   if(!finished){const message="J’ai atteint la limite d’étapes autorisée pour cette mission. Je m’arrête ici pour éviter une boucle sans fin.";history.push({role:"assistant",content:message});setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);}
+   if(controller.signal.aborted){
+    const message="Mission arrêtée. Les résultats déjà reçus sont conservés.";
+    history.push({role:"assistant",content:message});lupusHistory.current=history;
+    setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);
+   }else if(!finished){
+    const message="J’ai atteint la limite d’étapes autorisée pour cette mission. Je m’arrête ici pour éviter une boucle sans fin.";
+    history.push({role:"assistant",content:message});lupusHistory.current=history;setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);
+   }
   }catch(error){
-   const message="**Erreur :** "+(error instanceof Error?error.message:"requête impossible");
-   lupusHistory.current.push({role:"assistant",content:message});setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);
-  }finally{setLupusBusy(false);setLupusStatus(workspaceHandle?"Projet prêt":"Aucun projet ouvert");inputRef.current?.focus();}
+   if(controller.signal.aborted){
+    const message="Mission arrêtée. Les résultats déjà reçus sont conservés.";
+    lupusHistory.current.push({role:"assistant",content:message});setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);
+   }else{
+    const message="**Erreur :** "+(error instanceof Error?error.message:"requête impossible");
+    lupusHistory.current.push({role:"assistant",content:message});setLupusMessages(p=>[...p,{role:"assistant",content:message,id:makeId()}]);
+   }
+  }finally{
+   if(lupusAbortRef.current===controller)lupusAbortRef.current=null;
+   setLupusBusy(false);setLupusStatus(workspaceHandle?"Projet prêt":"Aucun projet ouvert");inputRef.current?.focus();
+  }
  }
  function onKey(e:KeyboardEvent<HTMLTextAreaElement>){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void (workspace==="lupus"?sendLupus():send());}}
  if(!auth)return <main className="auth-screen"><div className="auth-orb orb-one"/><div className="auth-orb orb-two"/><section className="auth-card"><div className="brand"><span className="brand-mark"><Code2 size={19}/></span><span>ZeroCode</span><i>WEB</i></div><div className="auth-intro"><div className="eyebrow"><span/> VOTRE ESPACE DE TRAVAIL</div><h1>Un agent IA,<br/><em>vraiment polyvalent.</em></h1><p>Un assistant pour réfléchir, apprendre, rédiger, analyser, organiser tes idées et développer tes projets. Retrouve ton espace.</p></div><form className="auth-form" onSubmit={authenticate}><div className="form-title"><div className="auth-icon"><MessageSquare size={20}/></div><div><span>AGENT IA ZEROCode</span><h2>{register?"Créer un compte":"Bienvenue"}</h2><p>{register?"Rejoins ton espace de travail.":"Connecte-toi pour continuer."}</p></div></div><label>Adresse e-mail<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.com" autoComplete="username" required/></label><label>Mot de passe<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Votre mot de passe" autoComplete={register?"new-password":"current-password"} minLength={8} required/></label>{authError&&<div className="error" role="alert">{authError}</div>}<button className="primary auth-submit" disabled={authBusy}>{authBusy?"Connexion…":register?"Créer mon compte":"Se connecter"}<ArrowRight size={17}/></button></form><button className="guest-entry" type="button" disabled={guestBusy} onClick={()=>void continueAsGuest()}>{guestBusy?"Ouverture de la session…":"Continuer sans compte"} <ArrowRight size={16}/></button><button className="auth-switch" onClick={()=>{setRegister(!register);setAuthError("");}}>{register?"Déjà un compte ? Se connecter":"Pas encore de compte ? Créer un compte"}</button><p className="auth-foot"><ShieldCheck size={14}/> Connexion chiffrée · Session conservée dans cet onglet</p></section><div className="auth-bottom">ZERO CODE. FULL FOCUS.</div></main>;
@@ -904,7 +928,7 @@ async function reloadConflictFromCloud(threadId:string){
       </div><aside className="agent-rail"><div className="rail-card rail-status"><div className="rail-heading">AGENT STATUS <span className="rail-live"><i/> {lupusBusy?"WORKING":"READY"}</span></div><div className="rail-agent"><div className="rail-lupus-icon"><Workflow size={19}/></div><div><b>LUPUS</b><small>ZeroCode Agent</small></div></div><div className="rail-divider"/><div className="rail-meta"><span>Projet</span><b>{workspaceName||"Non connecté"}</b></div><div className="rail-meta"><span>État</span><b>{lupusStatus}</b></div><button className="workspace-connect rail-connect" disabled={lupusBusy||!!pendingWrite} onClick={()=>void attachWorkspace()}><FolderOpen size={14}/>{workspaceName?"Changer de projet":"Ouvrir un projet"}</button></div><div className="rail-card"><div className="rail-heading">SA FAÇON DE TRAVAILLER</div><div className="rail-step"><span>01</span><div><b>Comprendre</b><small>Cerner l'objectif et le contexte.</small></div></div><div className="rail-step"><span>02</span><div><b>Structurer</b><small>Définir une approche claire.</small></div></div><div className="rail-step"><span>03</span><div><b>Vérifier</b><small>Distinguer le fait du supposé.</small></div></div></div><div className="rail-note"><ShieldCheck size={14}/><p>Lecture et recherche dans le dossier choisi. Chaque écriture attend ton accord. Aucun terminal ni accès aux secrets.</p></div></aside>
      </div>
     </section>
-    {pendingWrite&&<div className="write-approval"><div className="write-approval-head"><div><b>Autoriser la modification ?</b><span>{pendingWrite.path} · {pendingWrite.previous===null?"Nouveau fichier":"Remplacement du fichier existant"}</span></div><span className="write-approval-size">{pendingWrite.content.length.toLocaleString()} caractères</span></div><pre>{pendingWrite.content.slice(0,1800)}{pendingWrite.content.length>1800?"\n… aperçu tronqué":""}</pre><div className="write-approval-actions"><button className="write-reject" onClick={rejectWorkspaceWrite}><XCircle size={14}/> Refuser</button><button className="write-approve" onClick={()=>void approveWorkspaceWrite()}><Check size={14}/> Appliquer le fichier</button></div></div>}<div className="composer-wrap agent-composer-wrap"><div className="composer agent-composer"><textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Confie une mission à LUPUS…" rows={1}/><div className="composer-bottom"><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour lancer une mission <i>·</i> Maj + Entrée pour une nouvelle ligne</div><button className="send-btn lupus-send" disabled={!draft.trim()||lupusBusy} onClick={()=>void sendLupus()} aria-label="Lancer la mission"><ArrowUp size={18}/></button></div></div><div className="composer-note"><Activity size={12}/> LUPUS · Analyse et planifie avec transparence.</div></div>
+    {pendingWrite&&<div className="write-approval"><div className="write-approval-head"><div><b>Autoriser la modification ?</b><span>{pendingWrite.path} · {pendingWrite.previous===null?"Nouveau fichier":"Remplacement du fichier existant"}</span></div><span className="write-approval-size">{pendingWrite.content.length.toLocaleString()} caractères</span></div><pre>{pendingWrite.content.slice(0,1800)}{pendingWrite.content.length>1800?"\n… aperçu tronqué":""}</pre><div className="write-approval-actions"><button className="write-reject" onClick={rejectWorkspaceWrite}><XCircle size={14}/> Refuser</button><button className="write-approve" onClick={()=>void approveWorkspaceWrite()}><Check size={14}/> Appliquer le fichier</button></div></div>}<div className="composer-wrap agent-composer-wrap"><div className="composer agent-composer"><textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Confie une mission à LUPUS…" rows={1}/><div className="composer-bottom"><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour lancer une mission <i>·</i> Maj + Entrée pour une nouvelle ligne</div>{lupusBusy?<button className="send-btn stop-btn lupus-send" type="button" onClick={stopLupus} aria-label="Arrêter la mission" title="Arrêter la mission"><Square size={14}/></button>:<button className="send-btn lupus-send" disabled={!draft.trim()} onClick={()=>void sendLupus()} aria-label="Lancer la mission"><ArrowUp size={18}/></button>}</div></div><div className="composer-note"><Activity size={12}/> LUPUS · Analyse et planifie avec transparence.</div></div>
    </>}
   </main>
   {settingsOpen&&<div className="modal-backdrop" onClick={()=>setSettingsOpen(false)}><section className="settings-modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span>COMPTE & SESSION</span><h2>Paramètres</h2></div><button className="icon-btn" onClick={()=>setSettingsOpen(false)}><X size={18}/></button></div><div className="account-row"><div className="avatar large">{(auth.user.email||"Z").slice(0,1).toUpperCase()}</div><div><b>{isGuest?"Mode invité":auth.user.email}</b><small>{isGuest?"Aucune conversation sauvegardée":"Compte connecté"}</small></div></div><button className="logout-btn" onClick={logout}>{isGuest?"Se connecter / créer un compte":"Se déconnecter"}</button><p className="modal-foot">{isGuest?"Les messages restent uniquement dans la mémoire de cet onglet. Ils disparaissent à son actualisation ou à sa fermeture.":"Cette session est indépendante de Desktop et du terminal. Elle reste active dans cet onglet."}</p></section></div>}
