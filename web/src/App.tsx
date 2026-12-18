@@ -145,7 +145,7 @@ export default function App(){
  const [availableModels,setAvailableModels]=useState<ClientModel[]>([]); const [selectedModel,setSelectedModel]=useState("auto"); const [modelMenuOpen,setModelMenuOpen]=useState(false); const [modelLoadError,setModelLoadError]=useState(""); const [modelConfigLoading,setModelConfigLoading]=useState(false); const [exportMenuOpen,setExportMenuOpen]=useState(false); const [lastChatMetrics,setLastChatMetrics]=useState<{latencyMs:number;promptTokens?:number;completionTokens?:number;totalTokens?:number}|null>(null);
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null); const attachmentInputRef=useRef<HTMLInputElement>(null); const attachmentIngestionRef=useRef(false); const attachmentGenerationRef=useRef(0);
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
- const [chatError,setChatError]=useState(""); const [cloudSyncReady,setCloudSyncReady]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState<"local"|"loading"|"synced"|"syncing"|"offline"|"conflict">("local"); const [syncRetryTick,setSyncRetryTick]=useState(0);
+ const [chatError,setChatError]=useState(""); const [cloudSyncReady,setCloudSyncReady]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState<"local"|"loading"|"synced"|"syncing"|"offline"|"conflict">("local"); const [syncRetryTick,setSyncRetryTick]=useState(0); const [syncConflicts,setSyncConflicts]=useState<Record<string,number>>({}); const [syncConflictPanelOpen,setSyncConflictPanelOpen]=useState(false);
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
  const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const pushedAttachmentRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set());
  const current=threads.find(t=>t.id===active)||null;
@@ -162,7 +162,37 @@ export default function App(){
   const orphaned=items.filter(item=>!referenced.has(item.id)).map(item=>item.id);
   if(orphaned.length)void removeAttachments(attachmentOwner(auth),orphaned).catch(()=>setNotice("Certains fichiers temporaires n’ont pas pu être nettoyés."));
  }
-async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Promise<Blob|null>{
+async function reloadConflictFromCloud(threadId:string){
+  if(!auth||auth.user.role==="guest")return;
+  try{
+   let session=auth;
+   const request=()=>fetch(session.base_url+"/v1/conversations",{headers:{"Authorization":"Bearer "+session.access_token,"Accept":"application/json"}});
+   let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
+   const payload=await response.json().catch(()=>[]);
+   if(!response.ok)throw new Error(apiError(payload));
+   const remote=(Array.isArray(payload)?payload:[]).find((item:any)=>item?.id===threadId);
+   if(!remote)throw new Error("Conversation introuvable dans le Cloud.");
+   const restored:Thread={
+    id:remote.id,title:String(remote.title||"Nouvelle conversation"),
+    messages:(remote.messages||[]).map((message:any)=>({...message,attachments:Array.isArray(message.attachments)?message.attachments.map((attachment:any)=>({...attachment,status:"error",unavailable:true})):undefined})),
+    updated:Date.parse(remote.updated_at)||Date.now(),pinned:Boolean(remote.pinned),archived:Boolean(remote.archived),
+    folder:typeof remote.folder==="string"?remote.folder:null,tags:Array.isArray(remote.tags)?remote.tags:[],version:Number(remote.version)||1
+   };
+   setThreads(items=>items.map(item=>item.id===threadId?restored:item));
+   setSyncConflicts(items=>{const next={...items};delete next[threadId];return next;});
+   pushedConversationRef.current.delete(threadId);
+   setNotice("Version Cloud rechargée. Les fichiers joints seront restaurés à l’ouverture du fil.");
+   setCloudSyncStatus(Object.keys(syncConflicts).some(id=>id!==threadId)?"conflict":"synced");
+  }catch(error){setNotice(error instanceof Error?error.message:"Impossible de recharger la version Cloud.");}
+ }
+ function keepLocalConflictVersion(threadId:string){
+  const serverVersion=syncConflicts[threadId];if(!serverVersion)return;
+  pushedConversationRef.current.delete(threadId);
+  setThreads(items=>items.map(item=>item.id===threadId?{...item,version:serverVersion,updated:Date.now()}:item));
+  setSyncConflicts(items=>{const next={...items};delete next[threadId];return next;});
+  setCloudSyncStatus("syncing");
+ }
+ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Promise<Blob|null>{
   const activeAuth=auth;
   if(!activeAuth)return null;
   const owner=attachmentOwner(activeAuth);
@@ -483,7 +513,8 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
       const data=await response.json().catch(()=>({}));
       if(response.status===409){
        hasConflict=true;setCloudSyncStatus("conflict");
-       setNotice("Cette conversation a été modifiée sur un autre appareil. Recharge-la avant de continuer pour éviter un écrasement.");
+       setSyncConflicts(items=>({...items,[thread.id]:Number(data?.detail?.server_version)||Number(thread.version)||1}));
+       setNotice("Cette conversation a été modifiée sur un autre appareil. Choisis quelle version conserver.");
        continue;
       }
       if(!response.ok)throw new Error(apiError(data));
@@ -843,7 +874,7 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
 <button type="button" className="thread-menu-toggle" aria-label={"Actions pour "+t.title} aria-expanded={threadMenuId===t.id} onClick={()=>setThreadMenuId(value=>value===t.id?null:t.id)}><MoreHorizontal size={15}/></button>
 {threadMenuId===t.id&&<div className="thread-menu"><button type="button" onClick={()=>startThreadRename(t)}><Pencil size={13}/> Renommer</button><button type="button" onClick={()=>startThreadMetadata(t)}><FolderOpen size={13}/> Dossier & tags</button><button type="button" onClick={()=>toggleThreadPin(t.id)}><Pin size={13}/> {t.pinned?"Désépingler":"Épingler"}</button><button type="button" onClick={()=>toggleThreadArchive(t.id)}><Archive size={13}/> {t.archived?"Restaurer":"Archiver"}</button><button type="button" className="thread-menu-danger" onClick={()=>deleteThread(t.id)}><Trash2 size={13}/> Supprimer</button></div>}{metadataThreadId===t.id&&<form className="thread-metadata-form" onSubmit={event=>{event.preventDefault();saveThreadMetadata(t.id);}}><label>Dossier<input value={folderDraft} maxLength={80} onChange={event=>setFolderDraft(event.target.value)} placeholder="Ex. Projets"/></label><label>Tags séparés par des virgules<input value={tagsDraft} onChange={event=>setTagsDraft(event.target.value)} placeholder="Laravel, Web, Python"/></label><div><button type="submit">Enregistrer</button><button type="button" onClick={()=>setMetadataThreadId(null)}>Annuler</button></div></form>}
 </div>)}{searchQuery.trim()&&!threads.some(thread=>Boolean(thread.archived)===showArchived&&(thread.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||message.attachments?.some(attachment=>attachment.name.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())))))&&<div className="search-empty">Aucun résultat.</div>}</div></>:<div className="agent-history"><div className="agent-history-empty"><Activity size={17}/><span>Prêt pour une mission</span><small>Les missions de cette session apparaîtront ici.</small></div></div>}
-   <div className="sidebar-bottom"><div className="cloud-status"><span className="status-dot"/><span>ZeroCode Cloud</span><span className={"status-pill cloud-sync-"+cloudSyncStatus}>{isGuest?"LOCAL":cloudSyncStatus==="synced"?"SYNC":cloudSyncStatus==="syncing"?"SYNC…":cloudSyncStatus==="loading"?"CHARGEMENT":cloudSyncStatus==="conflict"?"CONFLIT":cloudSyncStatus==="offline"?"HORS LIGNE":"LOCAL"}</span></div><button className="profile" onClick={()=>setSettingsOpen(true)}><div className="avatar">{(auth.user.email||"Z").slice(0,1).toUpperCase()}</div><div><b>{isGuest?"Mode invité":auth.user.email||"Mon compte"}</b><small>{isGuest?"Session temporaire":"Compte ZeroCode"}</small></div><Settings2 size={16}/></button></div>
+   <div className="sidebar-bottom"><div className="cloud-status"><span className="status-dot"/><span>ZeroCode Cloud</span><button type="button" className={"status-pill cloud-sync-"+cloudSyncStatus} onClick={()=>setSyncConflictPanelOpen(value=>!value)} aria-expanded={syncConflictPanelOpen} title="État de synchronisation">{isGuest?"LOCAL":cloudSyncStatus==="synced"?"SYNC":cloudSyncStatus==="syncing"?"SYNC…":cloudSyncStatus==="loading"?"CHARGEMENT":cloudSyncStatus==="conflict"?"CONFLIT":cloudSyncStatus==="offline"?"HORS LIGNE":"LOCAL"}{Object.keys(syncConflicts).length>0?" · "+Object.keys(syncConflicts).length:""}</button>{syncConflictPanelOpen&&Object.keys(syncConflicts).length>0&&<div className="sync-conflict-panel">{Object.keys(syncConflicts).map(id=>{const thread=threads.find(item=>item.id===id);return <div className="sync-conflict-item" key={id}><b>{thread?.title||"Conversation"}</b><small>Une version plus récente existe dans le Cloud.</small><div><button type="button" onClick={()=>void reloadConflictFromCloud(id)}>Charger le Cloud</button><button type="button" onClick={()=>keepLocalConflictVersion(id)}>Garder ma version</button></div></div>;})}</div>}</div><button className="profile" onClick={()=>setSettingsOpen(true)}><div className="avatar">{(auth.user.email||"Z").slice(0,1).toUpperCase()}</div><div><b>{isGuest?"Mode invité":auth.user.email||"Mon compte"}</b><small>{isGuest?"Session temporaire":"Compte ZeroCode"}</small></div><Settings2 size={16}/></button></div>
   </aside>
   <main className="main-area">
    <header className="topbar"><div className="top-left"><button className="icon-btn menu-toggle" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><span className="breadcrumb">ZeroCode</span><span className="crumb-sep">/</span><span className="crumb-current">{workspace==="lupus"?"LUPUS Agent":current?.title||"Chat"}</span></div><div className="top-actions">{isGuest&&<div className="guest-chip"><span/> INVITÉ · SESSION TEMPORAIRE</div>}{workspace==="chat"&&current&&current.messages.length>0&&<div className="export-picker"><button type="button" className="icon-btn" aria-label="Exporter la conversation" title="Exporter la conversation" aria-expanded={exportMenuOpen} onClick={()=>setExportMenuOpen(value=>!value)}><Download size={16}/></button>{exportMenuOpen&&<div className="export-menu" role="menu"><button type="button" role="menuitem" onClick={()=>exportConversation("markdown")}>Exporter en Markdown</button><button type="button" role="menuitem" onClick={()=>exportConversation("json")}>Exporter en JSON</button></div>}</div>}<div className="model-picker"><button type="button" className="model-chip" aria-haspopup="menu" aria-expanded={modelMenuOpen} onClick={()=>setModelMenuOpen(value=>!value)}><span/> {selectedModel==="auto"?"Auto":selectedModel} <ChevronDown size={13}/></button>{modelMenuOpen&&<div className="model-menu" role="menu"><button type="button" role="menuitem" className={selectedModel==="auto"?"selected":""} onClick={()=>{setSelectedModel("auto");setModelMenuOpen(false);}}>Auto <small>Routage automatique</small></button>{availableModels.map(model=><button type="button" role="menuitem" key={model.alias} className={selectedModel===model.alias?"selected":""} onClick={()=>{setSelectedModel(model.alias);setModelMenuOpen(false);}}>{model.alias}<small>{[model.provider,model.supports_tools?"Outils":null,model.supports_vision?"Vision":null].filter(Boolean).join(" · ")}</small></button>)}{modelLoadError&&<p role="status">Liste indisponible. Auto reste utilisable.</p>}{!availableModels.length&&!modelLoadError&&<p role="status">{modelConfigLoading?"Chargement des modèles…":"Aucun modèle publié. Auto reste disponible."}</p>}</div>}</div>{lastChatMetrics&&<span className="chat-metrics" title="Mesures de la dernière réponse">{lastChatMetrics.latencyMs} ms{lastChatMetrics.promptTokens!==undefined?" · "+lastChatMetrics.promptTokens+" tokens d’entrée":""}{lastChatMetrics.completionTokens!==undefined?" · "+lastChatMetrics.completionTokens+" tokens de sortie":""}</span>}<button className="icon-btn" aria-label="Aide" onClick={()=>setNotice("ZeroCode Studio · Agent IA polyvalent")}><CircleHelp size={17}/></button><button className="icon-btn" aria-label="Paramètres" onClick={()=>setSettingsOpen(true)}><Settings2 size={17}/></button></div></header>
