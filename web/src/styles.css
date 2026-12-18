@@ -277,3 +277,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
  .conversation-virtual{padding:18px 10px 8px}
  .virtual-item{padding-bottom:23px}
 }
+
+.conversation-virtual{position:relative}
+.scroll-bottom{position:absolute;z-index:3;right:28px;bottom:22px;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;border:1px solid #ffffff24;border-radius:18px;background:#24272c;color:#e4e4e7;box-shadow:0 6px 22px #0008;font-size:10px;transition:background .15s,border-color .15s,transform .15s}
+.scroll-bottom:hover{background:#30343b;border-color:#ffffff45;transform:translateY(-1px)}
+@media(max-width:760px){.scroll-bottom{right:17px;bottom:16px;min-height:38px;padding:0 13px}}
