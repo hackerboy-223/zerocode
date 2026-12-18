@@ -132,6 +132,8 @@ function apiError(data:any){return String(data?.detail?.message||data?.detail||d
 
 export default function App(){
  const [auth,setAuth]=useState<Auth|null>(readAuth);
+ const authRef=useRef<Auth|null>(readAuth()); authRef.current=auth;
+ const refreshPromisesRef=useRef<Map<string,Promise<Auth>>>(new Map());
  const [guestBusy,setGuestBusy]=useState(false);
  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
  const [register,setRegister]=useState(false); const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
@@ -425,6 +427,7 @@ async function reloadConflictFromCloud(threadId:string){
  }
  function regenerateAnswer(messageId:string){
   if(!current||busy)return;
+  if(pendingAttachments.length){setNotice("Retire les fichiers du brouillon avant de régénérer une réponse.");return;}
   const targetIndex=current.messages.findIndex(message=>message.id===messageId);
   if(targetIndex<0||current.messages[targetIndex].role!=="assistant")return;
   let userIndex=targetIndex-1;
@@ -680,9 +683,24 @@ async function reloadConflictFromCloud(threadId:string){
  }
  function logout(){discardPendingAttachments();chatAbortRef.current?.abort();chatAbortRef.current=null;lupusAbortRef.current?.abort();lupusAbortRef.current=null;approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);setChatError("");setPendingAttachments([]);setEditingMessageId(null);setDraft("");lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);}
  async function refreshToken(a:Auth):Promise<Auth>{
-  const r=await fetch(a.base_url+"/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:a.refresh_token})});
-  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Session expirée. Reconnecte-toi.");
-  const n={...a,access_token:d.access_token,refresh_token:d.refresh_token,user:d.user||a.user};if(a.user.role!=="guest")sessionStorage.setItem("zc.web.auth",JSON.stringify(n));setAuth(n);return n;
+  const token=a.refresh_token;
+  const existing=refreshPromisesRef.current.get(token);
+  if(existing)return existing;
+  const pending=(async()=>{
+   const response=await fetch(a.base_url+"/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:token})});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error("Session expirée. Reconnecte-toi.");
+   const next={...a,access_token:data.access_token,refresh_token:data.refresh_token,user:data.user||a.user};
+   const activeSession=authRef.current;
+   if(activeSession?.refresh_token===token){
+    if(a.user.role!=="guest")sessionStorage.setItem("zc.web.auth",JSON.stringify(next));
+    setAuth(next);
+   }
+   return next;
+  })();
+  refreshPromisesRef.current.set(token,pending);
+  try{return await pending;}
+  finally{if(refreshPromisesRef.current.get(token)===pending)refreshPromisesRef.current.delete(token);}
  }
  function newThread(){discardPendingAttachments();const t:Thread={id:makeId(),title:"Nouvelle conversation",messages:[],updated:Date.now()};shouldStickToBottomRef.current=true;setIsAtBottom(true);setPendingAttachments([]);setEditingMessageId(null);setDraft("");setThreads(p=>[t,...p]);setActive(t.id);setMobileNav(false);setTimeout(()=>inputRef.current?.focus(),60);}
  function jumpToBottom(){shouldStickToBottomRef.current=true;setIsAtBottom(true);virtuosoRef.current?.autoscrollToBottom();}
