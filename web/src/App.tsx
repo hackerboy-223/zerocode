@@ -1,8 +1,8 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
-import { Activity, ArrowRight, ArrowUp, BookOpen, Bot, Check, ChevronDown, CircleHelp, Code2, Command, FileText, FolderOpen, Lightbulb, Menu, MessageSquarePlus, Plus, Search, Settings2, ShieldCheck, SquarePen, Workflow, X, XCircle } from "lucide-react";
+import { Activity, ArrowRight, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Code2, Command, FileText, FolderOpen, Lightbulb, Menu, MessageSquare, MessageSquarePlus, Plus, Search, Settings2, ShieldCheck, Square, SquarePen, Workflow, X, XCircle } from "lucide-react";
 
 const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
-type Auth = { base_url:string; access_token:string; refresh_token:string; user:{email?:string; role?:string} };
+type Auth = { base_url:string; access_token:string; refresh_token:string; user:{id?:string; email?:string; role?:string} };
 type Message = { role:"user"|"assistant"; content:string; id:string };
 type Thread = { id:string; title:string; messages:Message[]; updated:number };
 const makeId=()=>Math.random().toString(36).slice(2,10);
@@ -64,6 +64,15 @@ async function executeWorkspaceReadTool(root:any,name:string,args:any):Promise<s
 const starter=[{icon:BookOpen,title:"Comprendre un sujet",prompt:"Explique-moi ce sujet clairement, avec le contexte, les idées essentielles et des exemples adaptés."},{icon:FileText,title:"Analyser un document",prompt:"Analyse ce document, résume ses points importants et relève les éléments à vérifier."},{icon:Lightbulb,title:"Faire avancer une idée",prompt:"Aide-moi à structurer cette idée, évaluer les possibilités et définir les prochaines étapes."},{icon:Search,title:"Résoudre un problème",prompt:"Aide-moi à comprendre ce problème, comparer les solutions possibles et choisir une démarche fiable."}];
 
 function readAuth():Auth|null { try { const raw=sessionStorage.getItem("zc.web.auth"); return raw?JSON.parse(raw):null; } catch{return null;} }
+function threadStorageKey(user:Auth["user"]|null|undefined):string|null {
+ if(!user||user.role==="guest")return null;
+ const identity=String(user.id||user.email||"").trim().toLowerCase();
+ return identity?"zc.web.threads:"+encodeURIComponent(identity):null;
+}
+function loadThreadsFor(user:Auth["user"]|null|undefined):Thread[] {
+ const key=threadStorageKey(user);if(!key)return [];
+ try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter(item=>item&&typeof item.id==="string"&&Array.isArray(item.messages)):[];}catch{return [];}
+}
 function apiError(data:any){return String(data?.detail?.message||data?.detail||data?.error||data?.message||"Une erreur est survenue.");}
 
 export default function App(){
@@ -71,15 +80,25 @@ export default function App(){
  const [guestBusy,setGuestBusy]=useState(false);
  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
  const [register,setRegister]=useState(false); const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
- const [threads,setThreads]=useState<Thread[]>(()=>{const savedAuth=readAuth();if(!savedAuth||savedAuth.user.role==="guest")return [];try{return JSON.parse(localStorage.getItem("zc.web.threads")||"[]");}catch{return [];}});
+ const [threads,setThreads]=useState<Thread[]>(()=>loadThreadsFor(readAuth()?.user));
  const [active,setActive]=useState<string|null>(null); const [draft,setDraft]=useState(""); const [busy,setBusy]=useState(false);
  const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
  const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null);
+ const chatStageRef=useRef<HTMLElement|null>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true);
+ const [chatError,setChatError]=useState("");
  const current=threads.find(t=>t.id===active)||null;
  const isGuest=auth?.user.role==="guest";
- useEffect(()=>{if(auth&&auth.user.role!=="guest")localStorage.setItem("zc.web.threads",JSON.stringify(threads));},[threads,auth]);
- useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth"});},[current?.messages,busy,lupusMessages,lupusBusy,workspace]);
+ function handleChatScroll(){
+  const element=chatStageRef.current;if(!element)return;
+  shouldStickToBottomRef.current=element.scrollHeight-element.scrollTop-element.clientHeight<120;
+ }
+ useEffect(()=>{const key=threadStorageKey(auth?.user);if(key)localStorage.setItem(key,JSON.stringify(threads));},[threads,auth]);
+ useEffect(()=>{
+  if(workspace==="lupus"){endRef.current?.scrollIntoView({behavior:"smooth",block:"end"});return;}
+  if(shouldStickToBottomRef.current)endRef.current?.scrollIntoView({behavior:busy?"auto":"smooth",block:"end"});
+ },[current?.messages,busy,lupusMessages,lupusBusy,workspace]);
+ useEffect(()=>()=>{chatAbortRef.current?.abort();},[]);
  useEffect(()=>{if(notice){const id=setTimeout(()=>setNotice(""),3600);return()=>clearTimeout(id);}},[notice]);
 
  async function continueAsGuest(){
@@ -105,10 +124,10 @@ export default function App(){
    if(register){setRegister(false);setNotice("Compte créé. Connecte-toi pour continuer.");setPassword("");return;}
    const next={base_url:base,access_token:data.access_token,refresh_token:data.refresh_token,user:data.user||{email:email.trim()}};
    if(!next.access_token||!next.refresh_token)throw new Error("Réponse du serveur incomplète.");
-   sessionStorage.setItem("zc.web.auth",JSON.stringify(next));setAuth(next);setPassword("");
+   sessionStorage.setItem("zc.web.auth",JSON.stringify(next));setThreads(loadThreadsFor(next.user));setActive(null);setAuth(next);setPassword("");
   }catch(err){setAuthError(err instanceof Error?err.message:"Connexion impossible.");}finally{setAuthBusy(false);}
  }
- function logout(){approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);}
+ function logout(){chatAbortRef.current?.abort();chatAbortRef.current=null;setChatError("");approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);}
  async function refreshToken(a:Auth):Promise<Auth>{
   const r=await fetch(a.base_url+"/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:a.refresh_token})});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Session expirée. Reconnecte-toi.");
@@ -119,23 +138,43 @@ export default function App(){
   const prompt=text.trim();if(!prompt||busy||!auth)return;
   let thread=current;if(!thread){thread={id:makeId(),title:prompt.slice(0,42),messages:[],updated:Date.now()};setThreads(p=>[thread!,...p]);setActive(thread.id);}
   const user:Message={role:"user",content:prompt,id:makeId()};const history=[...thread.messages,user];
+  const assistantId=makeId();const controller=new AbortController();chatAbortRef.current=controller;
+  let answer="";
+  const update=(value:string)=>setThreads(p=>p.map(t=>t.id===thread!.id?{...t,messages:[...history,{role:"assistant",content:value,id:assistantId}],updated:Date.now()}:t));
+  setChatError("");shouldStickToBottomRef.current=true;
   setThreads(p=>p.map(t=>t.id===thread!.id?{...t,title:t.messages.length?t.title:prompt.slice(0,42),messages:history,updated:Date.now()}:t));
   setDraft("");setBusy(true);
   try{
    let session=auth;
-   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:history.map(m=>({role:m.role,content:m.content})),stream:true,stream_options:{include_usage:true}})});
+   const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:history.map(m=>({role:m.role,content:m.content})),stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
    let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
    if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(apiError(d));}
    if(!response.body)throw new Error("Le flux de réponse n'est pas disponible.");
-   const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";let answer="";
-   const assistantId=makeId();
-   const update=(content:string)=>setThreads(p=>p.map(t=>t.id===thread!.id?{...t,messages:[...history,{role:"assistant",content,id:assistantId}],updated:Date.now()}:t));
-   while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split("\n");buffer=lines.pop()||"";
-    for(const line of lines){if(!line.startsWith("data:"))continue;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")continue;try{const event=JSON.parse(raw);if(event.error)throw new Error(apiError(event.error));const delta=event.choices?.[0]?.delta?.content;if(typeof delta==="string"){answer+=delta;update(answer);}}catch(err){if(err instanceof Error&&err.message!=="Unexpected end of JSON input")throw err;}}
+   const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";
+   const consumeLine=(line:string)=>{
+    const normalized=line.replace(/\r$/,"");if(!normalized.startsWith("data:"))return;
+    const raw=normalized.slice(5).trim();if(!raw||raw==="[DONE]")return;
+    let event:any;try{event=JSON.parse(raw);}catch{throw new Error("Le flux reçu du serveur est invalide.");}
+    if(event.error)throw new Error(apiError(event.error));
+    const delta=event.choices?.[0]?.delta?.content;
+    if(typeof delta==="string"){answer+=delta;update(answer);}
+   };
+   while(true){
+    const {value,done}=await reader.read();if(done)break;
+    buffer+=decoder.decode(value,{stream:true});const lines=buffer.split(/\r?\n/);buffer=lines.pop()||"";
+    for(const line of lines)consumeLine(line);
    }
-   if(!answer.trim())update("Je n'ai pas reçu de contenu. Réessaie dans un instant.");
-  }catch(err){setThreads(p=>p.map(t=>t.id===thread!.id?{...t,messages:[...history,{role:"assistant",id:makeId(),content:"**Erreur :** "+(err instanceof Error?err.message:"requête impossible") }]}:t));}
-  finally{setBusy(false);inputRef.current?.focus();}
+   buffer+=decoder.decode();if(buffer.trim())consumeLine(buffer);
+   if(controller.signal.aborted)return;
+   if(!answer.trim())setChatError("Le fournisseur n'a renvoyé aucun texte. Tu peux réessayer.");
+  }catch(err){
+   const cancelled=controller.signal.aborted||(err instanceof Error&&err.name==="AbortError");
+   if(cancelled){if(answer.trim())update(answer);}
+   else setChatError(err instanceof Error?err.message:"La requête n'a pas pu aboutir.");
+  }finally{
+   if(chatAbortRef.current===controller)chatAbortRef.current=null;
+   setBusy(false);inputRef.current?.focus();
+  }
  }
  async function attachWorkspace(){
   if(lupusBusy||pendingWrite){setNotice("Termine ou refuse la modification en cours avant de changer de projet.");return;}
@@ -210,7 +249,7 @@ export default function App(){
   }finally{setLupusBusy(false);setLupusStatus(workspaceHandle?"Projet prêt":"Aucun projet ouvert");inputRef.current?.focus();}
  }
  function onKey(e:KeyboardEvent<HTMLTextAreaElement>){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void (workspace==="lupus"?sendLupus():send());}}
- if(!auth)return <main className="auth-screen"><div className="auth-orb orb-one"/><div className="auth-orb orb-two"/><section className="auth-card"><div className="brand"><span className="brand-mark"><Code2 size={19}/></span><span>ZeroCode</span><i>WEB</i></div><div className="auth-intro"><div className="eyebrow"><span/> VOTRE ESPACE DE TRAVAIL</div><h1>Un agent IA,<br/><em>vraiment polyvalent.</em></h1><p>Un assistant pour réfléchir, apprendre, rédiger, analyser, organiser tes idées et développer tes projets. Retrouve ton espace.</p></div><form className="auth-form" onSubmit={authenticate}><div className="form-title"><div className="auth-icon"><Bot size={20}/></div><div><span>AGENT IA ZEROCode</span><h2>{register?"Créer un compte":"Bienvenue"}</h2><p>{register?"Rejoins ton espace de travail.":"Connecte-toi pour continuer."}</p></div></div><label>Adresse e-mail<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.com" autoComplete="username" required/></label><label>Mot de passe<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Votre mot de passe" autoComplete={register?"new-password":"current-password"} minLength={8} required/></label>{authError&&<div className="error" role="alert">{authError}</div>}<button className="primary auth-submit" disabled={authBusy}>{authBusy?"Connexion…":register?"Créer mon compte":"Se connecter"}<ArrowRight size={17}/></button></form><button className="guest-entry" type="button" disabled={guestBusy} onClick={()=>void continueAsGuest()}>{guestBusy?"Ouverture de la session…":"Continuer sans compte"} <ArrowRight size={16}/></button><button className="auth-switch" onClick={()=>{setRegister(!register);setAuthError("");}}>{register?"Déjà un compte ? Se connecter":"Pas encore de compte ? Créer un compte"}</button><p className="auth-foot"><ShieldCheck size={14}/> Connexion chiffrée · Session conservée dans cet onglet</p></section><div className="auth-bottom">ZERO CODE. FULL FOCUS.</div></main>;
+ if(!auth)return <main className="auth-screen"><div className="auth-orb orb-one"/><div className="auth-orb orb-two"/><section className="auth-card"><div className="brand"><span className="brand-mark"><Code2 size={19}/></span><span>ZeroCode</span><i>WEB</i></div><div className="auth-intro"><div className="eyebrow"><span/> VOTRE ESPACE DE TRAVAIL</div><h1>Un agent IA,<br/><em>vraiment polyvalent.</em></h1><p>Un assistant pour réfléchir, apprendre, rédiger, analyser, organiser tes idées et développer tes projets. Retrouve ton espace.</p></div><form className="auth-form" onSubmit={authenticate}><div className="form-title"><div className="auth-icon"><MessageSquare size={20}/></div><div><span>AGENT IA ZEROCode</span><h2>{register?"Créer un compte":"Bienvenue"}</h2><p>{register?"Rejoins ton espace de travail.":"Connecte-toi pour continuer."}</p></div></div><label>Adresse e-mail<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.com" autoComplete="username" required/></label><label>Mot de passe<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Votre mot de passe" autoComplete={register?"new-password":"current-password"} minLength={8} required/></label>{authError&&<div className="error" role="alert">{authError}</div>}<button className="primary auth-submit" disabled={authBusy}>{authBusy?"Connexion…":register?"Créer mon compte":"Se connecter"}<ArrowRight size={17}/></button></form><button className="guest-entry" type="button" disabled={guestBusy} onClick={()=>void continueAsGuest()}>{guestBusy?"Ouverture de la session…":"Continuer sans compte"} <ArrowRight size={16}/></button><button className="auth-switch" onClick={()=>{setRegister(!register);setAuthError("");}}>{register?"Déjà un compte ? Se connecter":"Pas encore de compte ? Créer un compte"}</button><p className="auth-foot"><ShieldCheck size={14}/> Connexion chiffrée · Session conservée dans cet onglet</p></section><div className="auth-bottom">ZERO CODE. FULL FOCUS.</div></main>;
 
  return <div className="app-shell">
   {mobileNav&&<button className="scrim" aria-label="Fermer le menu" onClick={()=>setMobileNav(false)}/>}
@@ -227,8 +266,8 @@ export default function App(){
   <main className="main-area">
    <header className="topbar"><div className="top-left"><button className="icon-btn menu-toggle" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><span className="breadcrumb">ZeroCode</span><span className="crumb-sep">/</span><span className="crumb-current">{workspace==="lupus"?"LUPUS Agent":current?.title||"Chat"}</span></div><div className="top-actions">{isGuest&&<div className="guest-chip"><span/> INVITÉ · SESSION TEMPORAIRE</div>}<div className="model-chip"><span/> Auto <ChevronDown size={13}/></div><button className="icon-btn" aria-label="Aide" onClick={()=>setNotice("ZeroCode Studio · Agent IA polyvalent")}><CircleHelp size={17}/></button><button className="icon-btn" aria-label="Paramètres" onClick={()=>setSettingsOpen(true)}><Settings2 size={17}/></button></div></header>
    {workspace==="chat"?<>
-    <section className="chat-stage">{!current||current.messages.length===0?<div className="welcome welcome-chat"><div className="welcome-symbol"><Bot size={21}/></div><div className="welcome-eyebrow">ZEROCode <span className="welcome-divider"/> AGENT IA POLYVALENT</div><h1>Tu as une question ?<br/><em>On avance ensemble.</em></h1><p>Comprendre, apprendre, écrire, analyser, planifier ou développer : décris simplement ce dont tu as besoin.</p><div className="suggestions">{starter.map(({icon:Icon,title,prompt})=><button className="suggestion" key={title} onClick={()=>void send(prompt)}><span><Icon size={17}/></span><b>{title}</b><ArrowRight size={15}/></button>)}</div><div className="welcome-foot"><span className="welcome-foot-line"/>Pour les missions qui demandent de passer à l'action, ouvre <button onClick={()=>setWorkspace("lupus")}>LUPUS <ArrowRight size={12}/></button></div></div>:<div className="conversation">{current.messages.map(m=><article className={"message "+m.role} key={m.id}><div className="message-avatar">{m.role==="assistant"?<Bot size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"ZeroCode":"Toi"}</div><div className="message-content">{m.content.split("```").map((part,i)=>i%2?<pre key={i}><code>{part.replace(/^\\w+\\n/,"")}</code></pre>:<p key={i}>{part}</p>)}</div></div></article>)}{busy&&<div className="thinking"><span/><span/><span/> ZeroCode réfléchit…</div>}<div ref={endRef}/></div>}</section>
-    <div className="composer-wrap"><div className="composer"><textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Écris ce que tu as en tête…" rows={1}/><div className="composer-bottom"><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour envoyer <i>·</i> Maj + Entrée pour une nouvelle ligne</div><button className="send-btn" disabled={!draft.trim()||busy} onClick={()=>void send()} aria-label="Envoyer"><ArrowUp size={18}/></button></div></div><div className="composer-note"><ShieldCheck size={12}/> ZeroCode Chat · Une conversation, sans pression.</div></div>
+    <section className="chat-stage" ref={chatStageRef} onScroll={handleChatScroll}>{!current||current.messages.length===0?<div className="welcome welcome-chat"><div className="welcome-symbol"><MessageSquare size={21}/></div><div className="welcome-eyebrow">ZEROCode <span className="welcome-divider"/> AGENT IA POLYVALENT</div><h1>Tu as une question ?<br/><em>On avance ensemble.</em></h1><p>Comprendre, apprendre, écrire, analyser, planifier ou développer : décris simplement ce dont tu as besoin.</p><div className="suggestions">{starter.map(({icon:Icon,title,prompt})=><button className="suggestion" key={title} onClick={()=>void send(prompt)}><span><Icon size={17}/></span><b>{title}</b><ArrowRight size={15}/></button>)}</div><div className="welcome-foot"><span className="welcome-foot-line"/>Pour les missions qui demandent de passer à l'action, ouvre <button onClick={()=>setWorkspace("lupus")}>LUPUS <ArrowRight size={12}/></button></div></div>:<div className="conversation">{current.messages.map(m=><article className={"message "+m.role} key={m.id}><div className="message-avatar">{m.role==="assistant"?<MessageSquare size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"ZeroCode":"Toi"}</div><div className="message-content">{m.content.split("```").map((part,i)=>i%2?<pre key={i}><code>{part.replace(/^\\w+\\n/,"")}</code></pre>:<p key={i}>{part}</p>)}</div></div></article>)}{busy&&<div className="thinking"><span/><span/><span/> ZeroCode réfléchit…</div>}<div ref={endRef}/></div>}{chatError&&<div className="chat-error" role="alert"><div><b>Réponse interrompue</b><p>{chatError}</p></div><button type="button" onClick={()=>setChatError("")} aria-label="Fermer le message d’erreur"><X size={15}/></button></div>}</section>
+    <div className="composer-wrap"><div className="composer"><textarea ref={inputRef} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={onKey} placeholder="Écris ce que tu as en tête…" rows={1}/><div className="composer-bottom"><div className="composer-hint"><span><Command size={12}/> Entrée</span> pour envoyer <i>·</i> Maj + Entrée pour une nouvelle ligne</div>{busy?<button className="send-btn stop-btn" type="button" onClick={()=>{chatAbortRef.current?.abort();setNotice("Génération arrêtée. Le texte reçu est conservé.");}} aria-label="Arrêter la réponse" title="Arrêter la réponse"><Square size={14}/></button>:<button className="send-btn" disabled={!draft.trim()} onClick={()=>void send()} aria-label="Envoyer"><ArrowUp size={18}/></button>}</div></div><div className="composer-note"><ShieldCheck size={12}/> ZeroCode Chat · Une conversation, sans pression.</div></div>
    </>:<>
     <section className="agent-stage">
      <div className="agent-layout"><div className="agent-main">
