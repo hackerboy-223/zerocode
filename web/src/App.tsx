@@ -271,7 +271,12 @@ async function reloadConflictFromCloud(threadId:string){
   const folder=folderDraft.trim().replace(/\s+/g," ").slice(0,80)||null;
   const rawTags=tagsDraft.split(",").map(tag=>tag.trim().replace(/\s+/g," ")).filter(Boolean);
   if(rawTags.some(tag=>tag.length>32)){setNotice("Chaque tag doit contenir au maximum 32 caractères.");return;}
-  const tags=Array.from(new Map(rawTags.map(tag=>[tag.normalize("NFKC").toLowerCase().replace(/ß/g,"ss").replace(/ς/g,"σ"),tag])).values()).slice(0,10);
+  const tagMap=new Map<string,string>();
+  for(const tag of rawTags){
+   const key=tag.normalize("NFKC").toLowerCase().replace(/ß/g,"ss").replace(/ς/g,"σ");
+   if(!tagMap.has(key))tagMap.set(key,tag);
+  }
+  const tags=Array.from(tagMap.values()).slice(0,10);
   if(tagsDraft.split(",").filter(tag=>tag.trim()).length>10){setNotice("Tu peux ajouter jusqu’à 10 tags par conversation.");return;}
   setThreads(items=>items.map(thread=>thread.id===threadId?{...thread,folder,tags,updated:Date.now()}:thread));
   setMetadataThreadId(null);setFolderDraft("");setTagsDraft("");setNotice("Dossier et tags enregistrés.");
@@ -481,15 +486,6 @@ async function reloadConflictFromCloud(threadId:string){
     const localSnapshot=threadsRef.current;
     const remoteIds=new Set(remoteThreads.map(thread=>thread.id));
     const deletedRemotely=localSnapshot.filter(thread=>Boolean(thread.version)&&!remoteIds.has(thread.id));
-    if(deletedRemotely.length){
-     setSyncConflicts(items=>{
-      const next={...items};
-      for(const thread of deletedRemotely)next[thread.id]=0;
-      return next;
-     });
-     setCloudSyncStatus("conflict");
-     setNotice("Une conversation locale a été supprimée du Cloud sur un autre appareil. Ta copie reste conservée : choisis de la restaurer ou de la supprimer ici.");
-    }
     const versionConflicts:Record<string,number>={};
     const localById=new Map(localSnapshot.map(thread=>[thread.id,thread]));
     const merged=remoteThreads.map(remote=>{
