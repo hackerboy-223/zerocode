@@ -10,7 +10,9 @@ const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
 type Auth = { base_url:string; access_token:string; refresh_token:string; user:{id?:string; email?:string; role?:string} };
 type AttachmentStatus = "reading"|"ready"|"error";
 type ChatAttachment = { id:string; name:string; extension:string; mimeType:string; size:number; status:AttachmentStatus; unavailable?:boolean; kind?:"text"|"pdf"|"image" };
-type Message = { role:"user"|"assistant"; content:string; id:string; attachments?:ChatAttachment[] };
+type ToolTraceStatus = "running"|"awaiting"|"success"|"error"|"denied";
+type ToolTrace = { id:string; name:string; status:ToolTraceStatus; path?:string; durationMs?:number; preview?:string; truncated?:boolean };
+type Message = { role:"user"|"assistant"; content:string; id:string; attachments?:ChatAttachment[]; toolTraces?:ToolTrace[] };
 type Thread = { id:string; title:string; messages:Message[]; updated:number; pinned?:boolean; archived?:boolean; folder?:string|null; tags?:string[]; version?:number };
 type ClientModel = { alias:string; provider:string; task_types:string[]; supports_tools:boolean; supports_vision:boolean };
 type ChatListContext = { busy:boolean };
@@ -747,11 +749,23 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
     while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split(/\r?\n/);buffer=lines.pop()||"";for(const line of lines)consumeLine(line);}
     buffer+=decoder.decode();if(buffer.trim())consumeLine(buffer);
     const toolCalls=Object.keys(toolParts).sort((a,b)=>Number(a)-Number(b)).map(key=>toolParts[Number(key)]).filter(call=>call.id&&call.function.name);
+    if(toolCalls.length){
+     update(answer);
+     const traces:ToolTrace[]=toolCalls.map(call=>{
+      let args:any={};try{args=JSON.parse(call.function.arguments||"{}");}catch{}
+      return {id:call.id,name:call.function.name,status:call.function.name==="write_file"?"awaiting":"running",path:typeof args.path==="string"?args.path:undefined};
+     });
+     setLupusMessages(items=>items.map(message=>message.id===assistantId?{...message,toolTraces:traces}:message));
+    }
     history.push({role:"assistant",content:answer,...(toolCalls.length?{tool_calls:toolCalls}:{})});lupusHistory.current=history;
     if(!toolCalls.length){finished=true;if(!answer.trim())update("Je n’ai reçu aucun contenu exploitable. Réessaie ou vérifie la configuration du modèle.");break;}
     for(const call of toolCalls){
      toolCount++;if(toolCount>20)throw new Error("Limite de sécurité atteinte : 20 appels d’outils maximum par mission.");
      let args:any;try{args=JSON.parse(call.function.arguments||"{}");}catch{args={};}
+     const toolStartedAt=performance.now();
+     const updateToolTrace=(patch:Partial<ToolTrace>)=>setLupusMessages(items=>items.map(message=>message.id===assistantId?{
+      ...message,toolTraces:(message.toolTraces||[]).map(trace=>trace.id===call.id?{...trace,...patch}:trace)
+     }:message));
      setLupusStatus("Outil · "+call.function.name);
      let result="";
      try{
@@ -765,6 +779,13 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
        result=await executeWorkspaceReadTool(workspaceHandle,call.function.name,args);
       }else result="ERREUR: Outil non autorisé.";
      }catch(error){result="ERREUR: "+(error instanceof Error?error.message:"opération impossible");}
+     const traceStatus:ToolTraceStatus=result.startsWith("OK :")?"success":result.startsWith("REFUSÉ")?"denied":result.startsWith("ERREUR:")?"error":"success";
+     updateToolTrace({
+      status:traceStatus,
+      durationMs:Math.round(performance.now()-toolStartedAt),
+      preview:result.slice(0,1400),
+      truncated:result.length>1400
+     });
      history.push({role:"tool",tool_call_id:call.id,content:result});lupusHistory.current=history;
     }
     setLupusStatus("Analyse des résultats");
@@ -819,7 +840,8 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
    </>:<>
     <section className="agent-stage">
      <div className="agent-layout"><div className="agent-main">
-      {lupusMessages.length===0?<div className="agent-welcome"><div className="lupus-emblem"><div className="lupus-emblem-core"><Workflow size={27}/></div><span className="emblem-orbit orbit-a"/><span className="emblem-orbit orbit-b"/><span className="emblem-spark spark-a"/><span className="emblem-spark spark-b"/></div><div className="agent-kicker"><span/> ZEROCode AGENT WORKSPACE</div><button className="workspace-connect" disabled={lupusBusy||!!pendingWrite} onClick={()=>void attachWorkspace()}><FolderOpen size={16}/>{workspaceName?"Projet connecté · "+workspaceName:"Ouvrir un dossier de projet"}<ArrowRight size={14}/></button><h1>Meet <em>LUPUS.</em></h1><p className="agent-lead">Un objectif. Une stratégie. Un agent qui garde le cap.</p><p className="agent-description">LUPUS explore le dossier que tu connectes, recherche dans le code et prépare des modifications de fichiers soumises à ton accord.</p><div className="agent-prompts"><button onClick={()=>void sendLupus("Analyse mon projet et identifie les problèmes prioritaires.")}><span><Code2 size={17}/></span><div><b>Auditer un projet</b><small>Architecture, qualité et points critiques</small></div><ArrowRight size={15}/></button><button onClick={()=>void sendLupus("Aide-moi à planifier et découper cette fonctionnalité en étapes vérifiables.")}><span><Workflow size={17}/></span><div><b>Préparer une mission</b><small>Objectifs, étapes et critères de réussite</small></div><ArrowRight size={15}/></button><button onClick={()=>void sendLupus("Élabore un plan de correction priorisé pour les problèmes que je vais te décrire.")}><span><ShieldCheck size={17}/></span><div><b>Résoudre un problème</b><small>Diagnostic, correctifs et vérification</small></div><ArrowRight size={15}/></button></div></div>:<div className="agent-conversation">{lupusMessages.map(m=><article className={"message "+m.role} key={m.id}><div className={"message-avatar "+(m.role==="assistant"?"lupus-avatar":"")}>{m.role==="assistant"?<Workflow size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"LUPUS":"Toi"}</div><div className="message-content"><MarkdownRenderer content={m.content}/></div></div></article>)}{lupusBusy&&<div className="thinking lupus-thinking"><span/><span/><span/> LUPUS prépare sa réponse…</div>}<div ref={endRef}/></div>}
+      {lupusMessages.length===0?<div className="agent-welcome"><div className="lupus-emblem"><div className="lupus-emblem-core"><Workflow size={27}/></div><span className="emblem-orbit orbit-a"/><span className="emblem-orbit orbit-b"/><span className="emblem-spark spark-a"/><span className="emblem-spark spark-b"/></div><div className="agent-kicker"><span/> ZEROCode AGENT WORKSPACE</div><button className="workspace-connect" disabled={lupusBusy||!!pendingWrite} onClick={()=>void attachWorkspace()}><FolderOpen size={16}/>{workspaceName?"Projet connecté · "+workspaceName:"Ouvrir un dossier de projet"}<ArrowRight size={14}/></button><h1>Meet <em>LUPUS.</em></h1><p className="agent-lead">Un objectif. Une stratégie. Un agent qui garde le cap.</p><p className="agent-description">LUPUS explore le dossier que tu connectes, recherche dans le code et prépare des modifications de fichiers soumises à ton accord.</p><div className="agent-prompts"><button onClick={()=>void sendLupus("Analyse mon projet et identifie les problèmes prioritaires.")}><span><Code2 size={17}/></span><div><b>Auditer un projet</b><small>Architecture, qualité et points critiques</small></div><ArrowRight size={15}/></button><button onClick={()=>void sendLupus("Aide-moi à planifier et découper cette fonctionnalité en étapes vérifiables.")}><span><Workflow size={17}/></span><div><b>Préparer une mission</b><small>Objectifs, étapes et critères de réussite</small></div><ArrowRight size={15}/></button><button onClick={()=>void sendLupus("Élabore un plan de correction priorisé pour les problèmes que je vais te décrire.")}><span><ShieldCheck size={17}/></span><div><b>Résoudre un problème</b><small>Diagnostic, correctifs et vérification</small></div><ArrowRight size={15}/></button></div></div>:<div className="agent-conversation">{lupusMessages.map(m=><article className={"message "+m.role} key={m.id}><div className={"message-avatar "+(m.role==="assistant"?"lupus-avatar":"")}>{m.role==="assistant"?<Workflow size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"LUPUS":"Toi"}</div><div className="message-content"><MarkdownRenderer content={m.content}/></div>{m.toolTraces&&m.toolTraces.length>0&&<div className="tool-trace-list">{m.toolTraces.map(trace=><section className={"tool-trace tool-"+trace.status} key={trace.id}>
+<div className="tool-trace-head"><span className="tool-trace-icon">{trace.name==="list_files"?<FolderOpen size={14}/>:trace.name==="read_file"?<FileText size={14}/>:trace.name==="search_files"?<Search size={14}/>:<Pencil size={14}/>}</span><div className="tool-trace-title"><b>{trace.name}</b>{trace.path&&<small>{trace.path}</small>}</div><span className="tool-trace-status">{trace.status==="running"?"En cours":trace.status==="awaiting"?"En attente d’accord":trace.status==="success"?"Terminé":trace.status==="denied"?"Refusé":"Échec"}</span>{trace.durationMs!==undefined&&<time>{trace.durationMs} ms</time>}</div>{trace.preview&&<details className="tool-trace-output"><summary>Voir le résultat</summary><pre>{trace.preview}{trace.truncated?"\n… Résultat tronqué dans l’interface.":""}</pre></details>}</section>)}</div>}</div></article>)}{lupusBusy&&<div className="thinking lupus-thinking"><span/><span/><span/> LUPUS prépare sa réponse…</div>}<div ref={endRef}/></div>}
       </div><aside className="agent-rail"><div className="rail-card rail-status"><div className="rail-heading">AGENT STATUS <span className="rail-live"><i/> {lupusBusy?"WORKING":"READY"}</span></div><div className="rail-agent"><div className="rail-lupus-icon"><Workflow size={19}/></div><div><b>LUPUS</b><small>ZeroCode Agent</small></div></div><div className="rail-divider"/><div className="rail-meta"><span>Projet</span><b>{workspaceName||"Non connecté"}</b></div><div className="rail-meta"><span>État</span><b>{lupusStatus}</b></div><button className="workspace-connect rail-connect" disabled={lupusBusy||!!pendingWrite} onClick={()=>void attachWorkspace()}><FolderOpen size={14}/>{workspaceName?"Changer de projet":"Ouvrir un projet"}</button></div><div className="rail-card"><div className="rail-heading">SA FAÇON DE TRAVAILLER</div><div className="rail-step"><span>01</span><div><b>Comprendre</b><small>Cerner l'objectif et le contexte.</small></div></div><div className="rail-step"><span>02</span><div><b>Structurer</b><small>Définir une approche claire.</small></div></div><div className="rail-step"><span>03</span><div><b>Vérifier</b><small>Distinguer le fait du supposé.</small></div></div></div><div className="rail-note"><ShieldCheck size={14}/><p>Lecture et recherche dans le dossier choisi. Chaque écriture attend ton accord. Aucun terminal ni accès aux secrets.</p></div></aside>
      </div>
     </section>
