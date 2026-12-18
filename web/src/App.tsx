@@ -85,7 +85,8 @@ export default function App(){
  const [active,setActive]=useState<string|null>(null); const [draft,setDraft]=useState(""); const [busy,setBusy]=useState(false);
  const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMessages,setLupusMessages]=useState<Message[]>([]); const [lupusBusy,setLupusBusy]=useState(false); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [notice,setNotice]=useState("");
- const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null);
+ const [searchOpen,setSearchOpen]=useState(false); const [searchQuery,setSearchQuery]=useState("");
+ const endRef=useRef<HTMLDivElement>(null); const inputRef=useRef<HTMLTextAreaElement>(null); const searchInputRef=useRef<HTMLInputElement>(null);
  const chatStageRef=useRef<HTMLElement|null>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true);
  const [chatError,setChatError]=useState("");
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
@@ -128,6 +129,29 @@ export default function App(){
  },[current?.messages,busy,lupusMessages,lupusBusy,workspace]);
  useEffect(()=>()=>{chatAbortRef.current?.abort();},[]);
  useEffect(()=>{if(notice){const id=setTimeout(()=>setNotice(""),3600);return()=>clearTimeout(id);}},[notice]);
+ useEffect(()=>{
+  const handleShortcuts=(event:globalThis.KeyboardEvent)=>{
+   const modifier=event.metaKey||event.ctrlKey;
+   if(modifier&&event.key.toLowerCase()==="k"){
+    event.preventDefault();setSearchOpen(true);setMobileNav(true);
+    window.setTimeout(()=>searchInputRef.current?.focus(),0);
+   }else if(modifier&&event.shiftKey&&event.key.toLowerCase()==="o"){
+    event.preventDefault();setWorkspace("chat");newThread();
+   }else if(modifier&&event.key==="/"){
+    event.preventDefault();inputRef.current?.focus();
+   }else if(event.key==="Escape"){
+    setSearchOpen(false);setSearchQuery("");
+    setMobileNav(false);
+   }
+  };
+  window.addEventListener("keydown",handleShortcuts);
+  return()=>window.removeEventListener("keydown",handleShortcuts);
+ },[]);
+ useEffect(()=>{
+  const textarea=inputRef.current;if(!textarea)return;
+  textarea.style.height="auto";
+  textarea.style.height=Math.min(textarea.scrollHeight,180)+"px";
+ },[draft,workspace]);
 
  async function continueAsGuest(){
   if(guestBusy)return;setGuestBusy(true);setAuthError("");
@@ -293,12 +317,14 @@ export default function App(){
   {mobileNav&&<button className="scrim" aria-label="Fermer le menu" onClick={()=>setMobileNav(false)}/>}
   <aside className={"sidebar "+(mobileNav?"sidebar-open":"")}>
    <div className="side-brand"><span className="brand-mark"><Code2 size={17}/></span><b>ZeroCode</b><span className="brand-edition">STUDIO</span><button className="icon-btn mobile-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
-   <button className="new-chat" onClick={()=>{setWorkspace("chat");newThread();}}><SquarePen size={16}/> Nouvelle conversation <span>⌘ K</span></button>
+   <button className="new-chat" onClick={()=>{setWorkspace("chat");newThread();}}><SquarePen size={16}/> Nouvelle conversation <span>⌘ ⇧ O</span></button>
+   <button className="search-chat" type="button" onClick={()=>{setSearchOpen(true);window.setTimeout(()=>searchInputRef.current?.focus(),0);}}><Search size={15}/> Rechercher <span>⌘ K</span></button>
+   {searchOpen&&<div className="side-search"><Search size={14}/><input ref={searchInputRef} aria-label="Rechercher dans les conversations" value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder="Rechercher un message…"/><button type="button" onClick={()=>{setSearchOpen(false);setSearchQuery("");}} aria-label="Fermer la recherche"><X size={14}/></button></div>}
    <div className="side-label">ESPACE DE TRAVAIL</div>
    <button className={"side-link "+(workspace==="chat"?"active":"")} onClick={()=>{setWorkspace("chat");setMobileNav(false);}}><MessageSquarePlus size={16}/> Chat <span className="nav-caption">Discussion</span></button>
    <button className={"side-link lupus-link "+(workspace==="lupus"?"active":"")} onClick={()=>{setWorkspace("lupus");setMobileNav(false);}}><span className="lupus-nav-icon"><Workflow size={16}/></span> LUPUS <span className="agent-live"><i/> AGENT</span></button>
    <div className="history-label"><span>{workspace==="lupus"?"MISSIONS":"CONVERSATIONS"}</span><button className="icon-btn history-add" onClick={()=>{if(workspace==="lupus"){lupusHistory.current=[];setLupusMessages([]);setDraft("");setLupusStatus(workspaceHandle?"Projet prêt":"Aucun projet ouvert");}else newThread();}} aria-label="Nouveau"><Plus size={14}/></button></div>
-   {workspace==="chat"?<div className="thread-list">{threads.map(t=><button key={t.id} className={"thread-item "+(active===t.id?"selected":"")} onClick={()=>{setActive(t.id);setMobileNav(false);}}><MessageSquarePlus size={14}/><span>{t.title}</span></button>)}</div>:<div className="agent-history"><div className="agent-history-empty"><Activity size={17}/><span>Prêt pour une mission</span><small>Les missions de cette session apparaîtront ici.</small></div></div>}
+   {workspace==="chat"?<div className="thread-list">{threads.filter(thread=>{const query=searchQuery.trim().toLocaleLowerCase();return !query||thread.title.toLocaleLowerCase().includes(query)||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(query));}).map(t=><button key={t.id} className={"thread-item "+(active===t.id?"selected":"")} onClick={()=>{setActive(t.id);setMobileNav(false);setSearchOpen(false);}}><MessageSquarePlus size={14}/><span>{t.title}</span></button>)}{searchQuery.trim()&&!threads.some(thread=>thread.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())))&&<div className="search-empty">Aucun résultat.</div>}</div>:<div className="agent-history"><div className="agent-history-empty"><Activity size={17}/><span>Prêt pour une mission</span><small>Les missions de cette session apparaîtront ici.</small></div></div>}
    <div className="sidebar-bottom"><div className="cloud-status"><span className="status-dot"/><span>ZeroCode Cloud</span><span className="status-pill">CONNECTÉ</span></div><button className="profile" onClick={()=>setSettingsOpen(true)}><div className="avatar">{(auth.user.email||"Z").slice(0,1).toUpperCase()}</div><div><b>{isGuest?"Mode invité":auth.user.email||"Mon compte"}</b><small>{isGuest?"Session temporaire":"Compte ZeroCode"}</small></div><Settings2 size={16}/></button></div>
   </aside>
   <main className="main-area">
