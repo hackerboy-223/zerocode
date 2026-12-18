@@ -389,3 +389,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#d
 .sync-conflict-item>div{display:flex;flex-wrap:wrap;gap:5px}
 .sync-conflict-item button{min-height:29px;padding:0 8px;border:1px solid #ffffff20;border-radius:6px;background:#25292f;color:#d4d4d8;font-size:9px}
 .sync-conflict-item button:first-child{background:#e4e4e7;color:#111318;border-color:#e4e4e7}
+
+/* Reset native button rendering for the sync status pill. */
+.status-pill{padding:2px 6px;border:0;background:transparent;font:inherit;letter-spacing:.3px}
+.status-pill:hover{background:#ffffff0a}
