@@ -185,6 +185,13 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
    setNotice("Le fichier a été retiré localement, mais son nettoyage Cloud n’a pas abouti.");
   }
  }
+ async function restoreThreadAttachments(thread:Thread){
+  if(!auth||auth.user.role==="guest")return;
+  const files=thread.messages.flatMap(message=>message.attachments||[]).filter(item=>item.unavailable);
+  for(const attachment of files){
+   await getAttachmentBlob(thread.id,attachment);
+  }
+ }
  function startThreadMetadata(thread:Thread){
   setMetadataThreadId(thread.id);setFolderDraft(thread.folder||"");setTagsDraft((thread.tags||[]).join(", "));setThreadMenuId(null);
  }
@@ -241,10 +248,9 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
   if(!current||current.messages.length===0||!auth)return;
   try{
    const exportedAt=new Date().toISOString();
-   const owner=attachmentOwner(auth);
    const exportMessages=await Promise.all(current.messages.map(async message=>{
     const attachments=await Promise.all((message.attachments||[]).map(async attachment=>{
-     const blob=await readAttachment(owner,attachment.id);
+     const blob=await getAttachmentBlob(current.id,attachment);
      if(!blob)return {...attachment,content:null,data_url:null};
      if(attachment.kind==="image"||blob.type.startsWith("image/")){
       return {...attachment,content:null,data_url:await imageBlobToDataUrl(blob)};
@@ -345,7 +351,7 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
  function deleteMessage(messageId:string){
   if(!current||busy)return;
   const removed=current.messages.find(message=>message.id===messageId);
-  if(removed?.attachments?.length&&auth)void removeAttachments(attachmentOwner(auth),removed.attachments.map(item=>item.id)).catch(()=>setNotice("Le message a été supprimé, mais certains fichiers locaux n’ont pas pu être nettoyés."));
+  if(removed?.attachments?.length&&auth){void removeAttachments(attachmentOwner(auth),removed.attachments.map(item=>item.id)).catch(()=>setNotice("Le message a été supprimé, mais certains fichiers locaux n’ont pas pu être nettoyés."));for(const attachment of removed.attachments)void deleteCloudAttachment(current.id,attachment.id);}
   setThreads(items=>items.map(thread=>thread.id===current.id?{...thread,messages:thread.messages.filter(message=>message.id!==messageId),updated:Date.now()}:thread));
   setNotice("Message supprimé de cette conversation.");
  }
@@ -567,7 +573,7 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
     const previousAttachments=thread.messages[editIndex].attachments||[];
     const retainedIds=new Set(pendingAttachments.map(item=>item.id));
     const removedIds=previousAttachments.filter(item=>!retainedIds.has(item.id)).map(item=>item.id);
-    if(removedIds.length&&auth)void removeAttachments(attachmentOwner(auth),removedIds).catch(()=>setNotice("Le message a été modifié, mais certains anciens fichiers n’ont pas pu être nettoyés."));
+    if(removedIds.length&&auth){void removeAttachments(attachmentOwner(auth),removedIds).catch(()=>setNotice("Le message a été modifié, mais certains anciens fichiers n’ont pas pu être nettoyés."));for(const attachmentId of removedIds)void deleteCloudAttachment(thread.id,attachmentId);}
     history=[...thread.messages.slice(0,editIndex),{...thread.messages[editIndex],content:messageText,attachments:pendingAttachments.length?[...pendingAttachments]:undefined}];
     setNotice("Prompt modifié. Les réponses suivantes ont été remplacées.");
    }else history=[...thread.messages,user];
@@ -581,14 +587,13 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
   setDraft("");setPendingAttachments([]);setBusy(true);
   try{
    let session=auth;
-   const owner=attachmentOwner(auth);
    const outboundMessages=await Promise.all(history.map(async message=>{
     if(message.role!=="user"||!message.attachments?.length)return {role:message.role,content:message.content};
     const textBlocks:string[]=[message.content];
     const imageBlocks:Array<{type:"image_url";image_url:{url:string}}>=[];
     for(const attachment of message.attachments){
-     const blob=await readAttachment(owner,attachment.id);
-     if(!blob)throw new Error("La pièce jointe « "+attachment.name+" » n'est plus disponible sur cet appareil. Retire-la du message ou joins-la à nouveau.");
+     const blob=await getAttachmentBlob(thread!.id,attachment);
+     if(!blob)throw new Error("La pièce jointe « "+attachment.name+" » n'est plus disponible dans le Cloud. Reconnecte cet appareil source ou retire le fichier.");
      const kind=attachment.kind||(attachment.mimeType.startsWith("image/")?"image":attachment.extension.toLowerCase()==="pdf"?"pdf":"text");
      if(kind==="image"){
       imageBlocks.push({type:"image_url",image_url:{url:await imageBlobToDataUrl(blob)}});
@@ -730,7 +735,7 @@ async function getAttachmentBlob(threadId:string, attachment:ChatAttachment):Pro
    <button className={"side-link lupus-link "+(workspace==="lupus"?"active":"")} onClick={()=>{setWorkspace("lupus");setMobileNav(false);}}><span className="lupus-nav-icon"><Workflow size={16}/></span> LUPUS <span className="agent-live"><i/> AGENT</span></button>
    <div className="history-label">{workspace==="lupus"?<span>MISSIONS</span>:<button type="button" className="history-filter" onClick={()=>setShowArchived(value=>!value)}>{showArchived?"ARCHIVÉES":"CONVERSATIONS"}</button>}<button className="icon-btn history-add" onClick={()=>{if(workspace==="lupus"){lupusHistory.current=[];setLupusMessages([]);setDraft("");setLupusStatus(workspaceHandle?"Projet prêt":"Aucun projet ouvert");}else newThread();}} aria-label="Nouveau"><Plus size={14}/></button></div>
    {workspace==="chat"?<><div className="thread-filters"><select aria-label="Filtrer par dossier" value={folderFilter} onChange={event=>setFolderFilter(event.target.value)}><option value="">Tous les dossiers</option>{Array.from(new Set(threads.map(thread=>thread.folder).filter((folder):folder is string=>Boolean(folder)))).sort().map(folder=><option key={folder} value={folder}>{folder}</option>)}</select><input aria-label="Filtrer par tag" value={tagFilter} onChange={event=>setTagFilter(event.target.value)} placeholder="Filtrer par tag…"/></div><div className="thread-list">{threads.filter(thread=>Boolean(thread.archived)===showArchived).filter(thread=>!folderFilter||thread.folder===folderFilter).filter(thread=>!tagFilter||thread.tags?.some(tag=>tag.toLocaleLowerCase().includes(tagFilter.toLocaleLowerCase()))).filter(thread=>{const query=searchQuery.trim().toLocaleLowerCase();return !query||thread.title.toLocaleLowerCase().includes(query)||thread.folder?.toLocaleLowerCase().includes(query)||thread.tags?.some(tag=>tag.toLocaleLowerCase().includes(query))||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(query)||message.attachments?.some(attachment=>attachment.name.toLocaleLowerCase().includes(query)));}).sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||b.updated-a.updated).map(t=><div key={t.id} className={"thread-row "+(active===t.id?"selected":"")}>
-{renamingThreadId===t.id?<form className="thread-rename-form" onSubmit={event=>{event.preventDefault();saveThreadRename(t.id);}}><input autoFocus aria-label="Nouveau titre de la conversation" value={renameDraft} onChange={event=>setRenameDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Escape"){setRenamingThreadId(null);setRenameDraft("");}}}/><button type="submit" aria-label="Enregistrer le titre"><Check size={13}/></button></form>:<button type="button" className={"thread-item "+(active===t.id?"selected":"")} onClick={()=>{discardPendingAttachments();shouldStickToBottomRef.current=true;setIsAtBottom(true);setPendingAttachments([]);setEditingMessageId(null);setDraft("");setActive(t.id);setMobileNav(false);setSearchOpen(false);setThreadMenuId(null);}}><MessageSquarePlus size={14}/><span className="thread-item-copy"><b>{t.title}</b>{(t.folder||(t.tags&&t.tags.length>0))&&<small>{[t.folder,...(t.tags||[])].filter(Boolean).join(" · ")}</small>}</span>{t.pinned&&<Pin size={11} className="thread-pinned"/>}</button>}
+{renamingThreadId===t.id?<form className="thread-rename-form" onSubmit={event=>{event.preventDefault();saveThreadRename(t.id);}}><input autoFocus aria-label="Nouveau titre de la conversation" value={renameDraft} onChange={event=>setRenameDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Escape"){setRenamingThreadId(null);setRenameDraft("");}}}/><button type="submit" aria-label="Enregistrer le titre"><Check size={13}/></button></form>:<button type="button" className={"thread-item "+(active===t.id?"selected":"")} onClick={()=>{discardPendingAttachments();shouldStickToBottomRef.current=true;setIsAtBottom(true);setPendingAttachments([]);setEditingMessageId(null);setDraft("");setActive(t.id);setMobileNav(false);setSearchOpen(false);setThreadMenuId(null);void restoreThreadAttachments(t);}}><MessageSquarePlus size={14}/><span className="thread-item-copy"><b>{t.title}</b>{(t.folder||(t.tags&&t.tags.length>0))&&<small>{[t.folder,...(t.tags||[])].filter(Boolean).join(" · ")}</small>}</span>{t.pinned&&<Pin size={11} className="thread-pinned"/>}</button>}
 <button type="button" className="thread-menu-toggle" aria-label={"Actions pour "+t.title} aria-expanded={threadMenuId===t.id} onClick={()=>setThreadMenuId(value=>value===t.id?null:t.id)}><MoreHorizontal size={15}/></button>
 {threadMenuId===t.id&&<div className="thread-menu"><button type="button" onClick={()=>startThreadRename(t)}><Pencil size={13}/> Renommer</button><button type="button" onClick={()=>startThreadMetadata(t)}><FolderOpen size={13}/> Dossier & tags</button><button type="button" onClick={()=>toggleThreadPin(t.id)}><Pin size={13}/> {t.pinned?"Désépingler":"Épingler"}</button><button type="button" onClick={()=>toggleThreadArchive(t.id)}><Archive size={13}/> {t.archived?"Restaurer":"Archiver"}</button><button type="button" className="thread-menu-danger" onClick={()=>deleteThread(t.id)}><Trash2 size={13}/> Supprimer</button></div>}{metadataThreadId===t.id&&<form className="thread-metadata-form" onSubmit={event=>{event.preventDefault();saveThreadMetadata(t.id);}}><label>Dossier<input value={folderDraft} maxLength={80} onChange={event=>setFolderDraft(event.target.value)} placeholder="Ex. Projets"/></label><label>Tags séparés par des virgules<input value={tagsDraft} onChange={event=>setTagsDraft(event.target.value)} placeholder="Laravel, Web, Python"/></label><div><button type="submit">Enregistrer</button><button type="button" onClick={()=>setMetadataThreadId(null)}>Annuler</button></div></form>}
 </div>)}{searchQuery.trim()&&!threads.some(thread=>Boolean(thread.archived)===showArchived&&(thread.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||thread.messages.some(message=>message.content.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())||message.attachments?.some(attachment=>attachment.name.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())))))&&<div className="search-empty">Aucun résultat.</div>}</div></>:<div className="agent-history"><div className="agent-history-empty"><Activity size={17}/><span>Prêt pour une mission</span><small>Les missions de cette session apparaîtront ici.</small></div></div>}
