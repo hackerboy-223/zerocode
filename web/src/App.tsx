@@ -186,7 +186,7 @@ export default function App(){
    setPendingAttachments(items=>[...items,item]);
    try{
     const content=await file.text();
-    if(content.includes("\\u0000"))throw new Error("Ce fichier semble être binaire.");
+    if(content.includes("\u0000"))throw new Error("Ce fichier semble être binaire.");
     await saveAttachment(attachmentOwner(auth),item.id,new Blob([content],{type:item.mimeType}));
     setPendingAttachments(items=>items.map(existing=>existing.id===item.id?{...existing,status:"ready"}:existing));
    }catch(error){
@@ -351,9 +351,9 @@ export default function App(){
      const blob=await readAttachment(owner,attachment.id);
      if(!blob)throw new Error("La pièce jointe « "+attachment.name+" » n'est plus disponible sur cet appareil. Retire-la du message ou joins-la à nouveau.");
      const fileText=await blob.text();
-     return "[Pièce jointe : "+attachment.name+"]\\n"+fileText;
+     return "[Pièce jointe : "+attachment.name+"]\n"+fileText;
     }));
-    return {role:message.role,content:[message.content,...fileBlocks].filter(Boolean).join("\\n\\n")};
+    return {role:message.role,content:[message.content,...fileBlocks].filter(Boolean).join("\n\n")};
    }));
    const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:selectedModel,messages:outboundMessages,stream:true,stream_options:{include_usage:true}}),signal:controller.signal});
    let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
