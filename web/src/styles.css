@@ -658,3 +658,29 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{
 @media(max-width:760px){
   .topbar{flex-basis:54px}
 }
+
+
+/* The top navigation is viewport-fixed, not sticky inside a scroll container. */
+.main-area{
+  padding-top:58px;
+}
+.topbar{
+  position:fixed;
+  top:0;
+  left:258px;
+  right:0;
+  width:auto;
+  height:58px;
+  flex:0 0 58px;
+  z-index:8;
+}
+@media(max-width:760px){
+  .main-area{padding-top:54px}
+  .topbar{
+    left:0;
+    right:0;
+    width:100%;
+    height:54px;
+    flex-basis:54px;
+  }
+}
