@@ -107,7 +107,23 @@ function threadStorageKey(user:Auth["user"]|null|undefined):string|null {
 }
 function loadThreadsFor(user:Auth["user"]|null|undefined):Thread[] {
  const key=threadStorageKey(user);if(!key)return [];
- try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter(item=>item&&typeof item.id==="string"&&Array.isArray(item.messages)):[];}catch{return [];}
+ const validThreads=(raw:string):Thread[]=>{
+  try{const value=JSON.parse(raw);return Array.isArray(value)?value.filter(item=>item&&typeof item.id==="string"&&Array.isArray(item.messages)):[];}catch{return [];}
+ };
+ try{
+  const scoped=localStorage.getItem(key);
+  if(scoped!==null)return validThreads(scoped);
+  // Older releases stored signed-in conversations under one unscoped key.
+  // Migrate once, only after authentication identifies the destination account.
+  const legacy=localStorage.getItem("zc.web.threads");
+  if(legacy===null)return [];
+  const migrated=validThreads(legacy);
+  if(migrated.length){
+   localStorage.setItem(key,JSON.stringify(migrated));
+   localStorage.removeItem("zc.web.threads");
+  }
+  return migrated;
+ }catch{return [];}
 }
 
 function promptPresetStorageKey(user:Auth["user"]|null|undefined,workspace:"chat"|"lupus"="chat"):string{
