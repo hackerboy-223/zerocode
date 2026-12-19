@@ -147,7 +147,7 @@ export default function App(){
  const virtuosoRef=useRef<VirtuosoHandle>(null); const chatAbortRef=useRef<AbortController|null>(null); const shouldStickToBottomRef=useRef(true); const [isAtBottom,setIsAtBottom]=useState(true);
  const [chatError,setChatError]=useState(""); const [cloudSyncReady,setCloudSyncReady]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState<"local"|"loading"|"synced"|"syncing"|"offline"|"conflict">("local"); const [syncRetryTick,setSyncRetryTick]=useState(0); const [syncConflicts,setSyncConflicts]=useState<Record<string,number>>({}); const [syncConflictPanelOpen,setSyncConflictPanelOpen]=useState(false);
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
- const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const pushedAttachmentRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set()); const inFlightConversationSyncRef=useRef<Map<string,Promise<void>>>(new Map());
+ const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const pushedAttachmentRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set()); const inFlightConversationSyncRef=useRef<Map<string,Promise<void>>>(new Map()); const inFlightAttachmentUploadsRef=useRef<Map<string,Promise<void>>>(new Map()); const pendingCloudAttachmentDeletesRef=useRef<Map<string,Set<string>>>(new Map());
  const current=threads.find(t=>t.id===active)||null;
  const presetOwnerKey=promptPresetStorageKey(auth?.user,workspace);
  const promptPresets=presetStore[presetOwnerKey]||[];
@@ -237,21 +237,29 @@ async function reloadConflictFromCloud(threadId:string){
    return null;
   }
  }
- async function deleteCloudAttachment(threadId:string,attachmentId:string){
-  if(!auth||auth.user.role==="guest")return;
+ function attachmentDeleteQueueKey(session:Auth){
+  const identity=String(session.user.id||session.user.email||"").trim().toLowerCase();
+  return "zc.web.pending-attachment-deletes:"+encodeURIComponent(identity);
+ }
+ function persistPendingCloudAttachmentDeletes(session:Auth=auth!){
+  if(!session||session.user.role==="guest")return;
   try{
-   let session=auth;
-   const request=()=>fetch(session.base_url+"/v1/conversations/"+encodeURIComponent(threadId)+"/attachments/"+encodeURIComponent(attachmentId),{
-    method:"DELETE",headers:{"Authorization":"Bearer "+session.access_token}
-   });
-   let response=await request();
-   if(response.status===401){session=await refreshToken(session);response=await request();}
-   if(!response.ok&&response.status!==404)throw new Error("delete failed");
-   pushedAttachmentRef.current.delete(threadId+":"+attachmentId);
+   const data=Object.fromEntries(Array.from(pendingCloudAttachmentDeletesRef.current.entries()).map(([threadId,ids])=>[threadId,Array.from(ids)]));
+   const key=attachmentDeleteQueueKey(session);
+   if(Object.keys(data).length)localStorage.setItem(key,JSON.stringify(data));
+   else localStorage.removeItem(key);
   }catch{
-   setCloudSyncStatus("offline");
-   setNotice("Le fichier a été retiré localement, mais son nettoyage Cloud n’a pas abouti.");
+   setNotice("La suppression Cloud sera retentée, mais son état ne peut pas être conservé sur cet appareil.");
   }
+ }
+ function queueCloudAttachmentDeletion(threadId:string,attachmentIds:string[]){
+  if(!auth||auth.user.role==="guest"||attachmentIds.length===0)return;
+  const ids=pendingCloudAttachmentDeletesRef.current.get(threadId)||new Set<string>();
+  for(const id of attachmentIds)if(id)ids.add(id);
+  pendingCloudAttachmentDeletesRef.current.set(threadId,ids);
+  persistPendingCloudAttachmentDeletes(auth);
+  setCloudSyncStatus("syncing");
+  setSyncRetryTick(value=>value+1);
  }
  async function restoreThreadAttachments(thread:Thread){
   if(!auth||auth.user.role==="guest")return;
@@ -308,6 +316,8 @@ async function reloadConflictFromCloud(threadId:string){
     const request=()=>fetch(session.base_url+"/v1/conversations/"+encodeURIComponent(threadId),{method:"DELETE",headers:{"Authorization":"Bearer "+session.access_token}});
     let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
     if(!response.ok)throw new Error("delete failed");
+    pendingCloudAttachmentDeletesRef.current.delete(threadId);
+    persistPendingCloudAttachmentDeletes(session);
    }catch{
     deletedConversationRef.current.delete(threadId);
     setNotice("Impossible de supprimer cette conversation du Cloud. Elle est conservée sur cet appareil.");
@@ -426,7 +436,7 @@ async function reloadConflictFromCloud(threadId:string){
  function deleteMessage(messageId:string){
   if(!current||busy)return;
   const removed=current.messages.find(message=>message.id===messageId);
-  if(removed?.attachments?.length&&auth){void removeAttachments(attachmentOwner(auth),removed.attachments.map(item=>item.id)).catch(()=>setNotice("Le message a été supprimé, mais certains fichiers locaux n’ont pas pu être nettoyés."));for(const attachment of removed.attachments)void deleteCloudAttachment(current.id,attachment.id);}
+  if(removed?.attachments?.length&&auth){void removeAttachments(attachmentOwner(auth),removed.attachments.map(item=>item.id)).catch(()=>setNotice("Le message a été supprimé, mais certains fichiers locaux n’ont pas pu être nettoyés."));queueCloudAttachmentDeletion(current.id,removed.attachments.map(attachment=>attachment.id));}
   setThreads(items=>items.map(thread=>thread.id===current.id?{...thread,messages:thread.messages.filter(message=>message.id!==messageId),updated:Date.now()}:thread));
   setNotice("Message supprimé de cette conversation.");
  }
@@ -453,6 +463,22 @@ async function reloadConflictFromCloud(threadId:string){
    }
   }catch{}
  },[]);
+ useEffect(()=>{
+  pendingCloudAttachmentDeletesRef.current.clear();
+  if(!auth||auth.user.role==="guest")return;
+  try{
+   const raw=localStorage.getItem(attachmentDeleteQueueKey(auth));
+   if(!raw)return;
+   const saved=JSON.parse(raw);
+   if(!saved||typeof saved!=="object"||Array.isArray(saved))return;
+   for(const [threadId,values] of Object.entries(saved)){
+    if(!/^[A-Za-z0-9_-]{1,64}$/.test(threadId)||!Array.isArray(values))continue;
+    const ids=new Set(values.filter((value):value is string=>typeof value==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(value)));
+    if(ids.size)pendingCloudAttachmentDeletesRef.current.set(threadId,ids);
+   }
+   if(pendingCloudAttachmentDeletesRef.current.size)setSyncRetryTick(value=>value+1);
+  }catch{setNotice("La file de suppressions Cloud précédente est illisible.");}
+ },[auth?.user.id,auth?.user.email,auth?.user.role]);
  useEffect(()=>{const key=threadStorageKey(auth?.user);if(key){try{localStorage.setItem(key,JSON.stringify(threads));}catch{setNotice("Le stockage local est indisponible. Tes conversations ne seront pas conservées sur cet appareil.");}}},[threads,auth]);
  useEffect(()=>{
   setPresetStore(items=>({...items,[presetOwnerKey]:loadPromptPresets(presetOwnerKey)}));
@@ -506,14 +532,12 @@ async function reloadConflictFromCloud(threadId:string){
      localById.delete(remote.id);
      const localVersion=Number(current.version)||0;
      const serverVersion=Number(remote.version)||1;
-     if(current.updated>remote.updated){
-      if(localVersion!==serverVersion){
-       versionConflicts[current.id]=serverVersion;
-       return current;
-      }
-      return {...current,version:serverVersion};
+     if(localVersion!==serverVersion){
+      versionConflicts[current.id]=serverVersion;
+      return current;
      }
-     return {...remote,messages:localVersion===serverVersion?current.messages:remote.messages};
+     if(current.updated>remote.updated)return {...current,version:serverVersion};
+     return {...remote,messages:current.messages};
     });
     const conflictVersions:Record<string,number>={};
     for(const thread of deletedRemotely)conflictVersions[thread.id]=0;
@@ -591,7 +615,7 @@ async function reloadConflictFromCloud(threadId:string){
       const attachmentDigest=blob.size+":"+blob.type;
       if(pushedAttachmentRef.current.get(attachmentKey)===attachmentDigest)continue;
       const kind=attachment.kind||(blob.type.startsWith("image/")?"image":attachment.extension.toLowerCase()==="pdf"?"pdf":"text");
-      try{
+      const uploadTask=(async()=>{
        const attachmentContent=await blobToBase64(blob);
        const upload=()=>fetch(activeSession.base_url+"/v1/conversations/"+encodeURIComponent(thread.id)+"/attachments/"+encodeURIComponent(attachment.id),{
         method:"PUT",
@@ -600,14 +624,16 @@ async function reloadConflictFromCloud(threadId:string){
        });
        let uploadResponse=await upload();
        if(uploadResponse.status===401){activeSession=await refreshToken(activeSession);uploadResponse=await upload();}
-       if(!uploadResponse.ok){
-        hasSyncError=true;
-        setNotice("La conversation est synchronisée, mais le fichier « "+attachment.name+" » n’a pas pu être envoyé au Cloud.");
-        continue;
-       }
+       if(!uploadResponse.ok)throw new Error("Attachment upload failed");
        pushedAttachmentRef.current.set(attachmentKey,attachmentDigest);
-      }catch{
+      })();
+      inFlightAttachmentUploadsRef.current.set(attachmentKey,uploadTask);
+      try{await uploadTask;}
+      catch{
        hasSyncError=true;
+       setNotice("La pièce jointe « "+attachment.name+" » n’a pas pu être envoyée au Cloud. ZeroCode réessaiera.");
+      }finally{
+       if(inFlightAttachmentUploadsRef.current.get(attachmentKey)===uploadTask)inFlightAttachmentUploadsRef.current.delete(attachmentKey);
       }
      }
     }
@@ -626,6 +652,54 @@ async function reloadConflictFromCloud(threadId:string){
    if(retryTimer!==undefined)window.clearTimeout(retryTimer);
   };
  },[threads,auth,cloudSyncReady,syncRetryTick,syncConflicts]);
+
+ useEffect(()=>{
+  if(!auth||auth.user.role==="guest"||pendingCloudAttachmentDeletesRef.current.size===0)return;
+  let cancelled=false;
+  let retryTimer:ReturnType<typeof window.setTimeout>|undefined;
+  const timer=window.setTimeout(async()=>{
+   let session=auth;
+   let failed=false;
+   for(const [threadId,queuedIds] of Array.from(pendingCloudAttachmentDeletesRef.current.entries())){
+    for(const attachmentId of Array.from(queuedIds)){
+     if(cancelled)break;
+     const key=threadId+":"+attachmentId;
+     const upload=inFlightAttachmentUploadsRef.current.get(key);
+     if(upload)await upload.catch(()=>{});
+     try{
+      await removeAttachments(attachmentOwner(session),[attachmentId]).catch(()=>{});
+      const request=()=>fetch(session.base_url+"/v1/conversations/"+encodeURIComponent(threadId)+"/attachments/"+encodeURIComponent(attachmentId),{
+       method:"DELETE",headers:{"Authorization":"Bearer "+session.access_token}
+      });
+      let response=await request();
+      if(response.status===401){session=await refreshToken(session);response=await request();}
+      if(!response.ok&&response.status!==404)throw new Error("Cloud attachment deletion failed");
+      queuedIds.delete(attachmentId);
+      pushedAttachmentRef.current.delete(key);
+      if(!queuedIds.size)pendingCloudAttachmentDeletesRef.current.delete(threadId);
+      persistPendingCloudAttachmentDeletes(session);
+     }catch{
+      failed=true;
+     }
+    }
+   }
+   if(!cancelled){
+    if(failed){
+     setCloudSyncStatus("offline");
+     setNotice("Une suppression Cloud est en attente. ZeroCode réessaiera automatiquement.");
+     retryTimer=window.setTimeout(()=>setSyncRetryTick(value=>value+1),15000);
+    }else if(pendingCloudAttachmentDeletesRef.current.size===0){
+     persistPendingCloudAttachmentDeletes(session);
+     setCloudSyncStatus("synced");
+    }
+   }
+  },350);
+  return()=>{
+   cancelled=true;
+   window.clearTimeout(timer);
+   if(retryTimer!==undefined)window.clearTimeout(retryTimer);
+  };
+ },[auth,syncRetryTick,threads]);
 
  useEffect(()=>{
   if(workspace==="lupus"){endRef.current?.scrollIntoView({behavior:"smooth",block:"end"});return;}
@@ -764,7 +838,7 @@ async function reloadConflictFromCloud(threadId:string){
     const previousAttachments=thread.messages[editIndex].attachments||[];
     const retainedIds=new Set(pendingAttachments.map(item=>item.id));
     const removedIds=previousAttachments.filter(item=>!retainedIds.has(item.id)).map(item=>item.id);
-    if(removedIds.length&&auth){void removeAttachments(attachmentOwner(auth),removedIds).catch(()=>setNotice("Le message a été modifié, mais certains anciens fichiers n’ont pas pu être nettoyés."));for(const attachmentId of removedIds)void deleteCloudAttachment(thread.id,attachmentId);}
+    if(removedIds.length&&auth){void removeAttachments(attachmentOwner(auth),removedIds).catch(()=>setNotice("Le message a été modifié, mais certains anciens fichiers n’ont pas pu être nettoyés."));queueCloudAttachmentDeletion(thread.id,removedIds);}
     history=[...thread.messages.slice(0,editIndex),{...thread.messages[editIndex],content:messageText,attachments:pendingAttachments.length?[...pendingAttachments]:undefined}];
     setNotice("Prompt modifié. Les réponses suivantes ont été remplacées.");
    }else history=[...thread.messages,user];
