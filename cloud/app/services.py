@@ -632,7 +632,10 @@ async def proxy_chat(
                     delivered_bytes = False
                     try:
                         async for chunk in stream_candidate(route):
-                            delivered_bytes = True
+                            if chunk.startswith(b"data:"):
+                                event_data = chunk[5:].strip()
+                                if event_data and event_data != b"[DONE]":
+                                    delivered_bytes = True
                             yield chunk
                         return
                     except UpstreamError as exc:
@@ -644,16 +647,26 @@ async def proxy_chat(
                     if delivered_bytes:
                         error_payload = {
                             "error": {
-                                "message": "The upstream stream was interrupted; retry this turn.",
+                                "message": "Le flux du fournisseur a été interrompu. Relance ce tour pour continuer.",
                                 "type": "upstream_stream_error",
                             }
                         }
-                        yield ("data: " + json.dumps(error_payload) + "\n\n").encode("utf-8")
+                        yield ("data: " + json.dumps(error_payload, ensure_ascii=False) + "\n\n").encode("utf-8")
                         yield b"data: [DONE]\n\n"
                         return
+                    next_index = candidates.index(route) + 1
+                    if next_index < len(candidates):
+                        fallback_event = {
+                            "id": "chatcmpl-" + request_id,
+                            "object": "chat.completion.chunk",
+                            "choices": [],
+                            "zerocode": {"type": "fallback", "from": route.alias, "to": candidates[next_index].alias},
+                        }
+                        yield ("data: " + json.dumps(fallback_event, ensure_ascii=False) + "\n\n").encode("utf-8")
                 error_payload = {
                     "error": {
-                        "message": "All configured model routes failed",
+                        "message": "Aucun fournisseur configuré n’a pu répondre. Réessaie dans quelques instants.",
+                        "type": "upstream_routes_failed",
                         "attempts": errors,
                     }
                 }

@@ -222,12 +222,13 @@ function renderProviders(rows) {
 
 function renderModels(rows) {
   if (!rows.length) return '<div class="empty-state">Aucun modèle configuré.</div>';
-  return `<table><thead><tr><th>Alias</th><th>Fournisseur</th><th>Modèle amont</th><th>Priorité</th><th>Fonctions</th><th>État</th><th>Action</th></tr></thead><tbody>${rows.map((model) => `
+  return `<table><thead><tr><th>Alias</th><th>Fournisseur</th><th>Modèle amont</th><th>Priorité</th><th>Contexte</th><th>Fonctions</th><th>État</th><th>Action</th></tr></thead><tbody>${rows.map((model) => `
     <tr>
       <td><span class="table-primary">${escapeHtml(model.alias)}</span></td>
       <td>${escapeHtml(model.provider_name)}</td>
       <td>${escapeHtml(model.model_name)}</td>
       <td>${formatNumber(model.priority)}</td>
+      <td>${model.context_window ? formatNumber(model.context_window)+ " tokens" : "Non renseigné"}</td>
       <td>${[model.supports_tools ? "Outils" : null, model.supports_vision ? "Vision" : null].filter(Boolean).join(" · ") || "Standard"}</td>
       <td>${model.is_enabled ? '<span class="badge badge-green">Actif</span>' : '<span class="badge badge-red">Inactif</span>'}</td>
       <td><button class="small-button ${model.is_enabled ? "danger" : ""}" data-action="model-toggle" data-id="${escapeHtml(model.id)}" data-enabled="${String(!model.is_enabled)}">${model.is_enabled ? "Désactiver" : "Activer"}</button></td>

@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
 
@@ -39,6 +39,7 @@ class ModelCreate(BaseModel):
     priority: int = Field(default=100, ge=1, le=10000)
     supports_tools: bool = True
     supports_vision: bool = False
+    context_window: int | None = Field(default=None, ge=1024, le=2_000_000)
 
     @field_validator("task_types")
     @classmethod
@@ -54,6 +55,7 @@ class ModelPatch(BaseModel):
     priority: int | None = Field(default=None, ge=1, le=10000)
     supports_tools: bool | None = None
     supports_vision: bool | None = None
+    context_window: int | None = Field(default=None, ge=1024, le=2_000_000)
     is_enabled: bool | None = None
 
     @field_validator("task_types")
@@ -118,3 +120,73 @@ class ChatRequest(BaseModel):
             if key not in {"user", "metadata", "max_completion_tokens", "n", "best_of"}:
                 payload[key] = value
         return payload
+
+
+class ConversationUpsert(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    messages: list[dict[str, Any]] = Field(min_length=1, max_length=500)
+    folder: str | None = Field(default=None, max_length=80)
+    tags: list[str] = Field(default_factory=list, max_length=10)
+    pinned: bool = False
+    archived: bool = False
+    version: int = Field(default=0, ge=0, le=2_000_000_000)
+
+    @field_validator("folder")
+    @classmethod
+    def normalize_folder(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = " ".join(value.strip().split())
+        return normalized or None
+
+    @field_validator("tags")
+    @classmethod
+    def validate_tags(cls, values: list[str]) -> list[str]:
+        normalized = [" ".join(value.strip().split()) for value in values]
+        if any(not value or len(value) > 32 for value in normalized):
+            raise ValueError("Tags must contain between 1 and 32 characters")
+        if len({value.casefold() for value in normalized}) != len(normalized):
+            raise ValueError("Tags must be unique")
+        return normalized
+
+    @field_validator("messages")
+    @classmethod
+    def validate_conversation_messages(cls, values: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        allowed_roles = {"user", "assistant"}
+        for message in values:
+            if not isinstance(message, dict) or message.get("role") not in allowed_roles:
+                raise ValueError("Conversation messages must use user or assistant roles")
+            if not isinstance(message.get("content"), str) or len(message["content"]) > 120_000:
+                raise ValueError("Conversation message content is invalid or too large")
+        return values
+
+
+class ConversationAttachmentUpsert(BaseModel):
+    name: str = Field(min_length=1, max_length=180)
+    mime_type: Literal["text/plain", "image/webp"]
+    kind: Literal["text", "pdf", "image"]
+    content_base64: str = Field(min_length=1, max_length=90_000)
+
+    @field_validator("name")
+    @classmethod
+    def validate_attachment_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if (
+            not normalized
+            or "/" in normalized
+            or "\\" in normalized
+            or any(ord(character) < 32 or ord(character) == 127 for character in normalized)
+            or normalized in {".", ".."}
+        ):
+            raise ValueError("Attachment name must be a plain filename")
+        return normalized
+
+    @field_validator("mime_type")
+    @classmethod
+    def validate_attachment_media_type(cls, value: str, info) -> str:
+        kind = info.data.get("kind")
+        if kind == "image" and value != "image/webp":
+            raise ValueError("Images must use compressed WebP")
+        if kind in {"text", "pdf"} and value != "text/plain":
+            raise ValueError("Text and PDF extracts must use text/plain")
+        return value
