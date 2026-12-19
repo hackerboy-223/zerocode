@@ -641,3 +641,71 @@ def test_deleted_conversation_stale_device_can_explicitly_restore_local_copy(cli
     listed = client.get("/v1/conversations", headers=headers)
     assert listed.status_code == 200
     assert listed.json()[0]["title"] == "Modification hors ligne"
+
+
+
+def test_attachment_quotas_are_enforced_across_existing_files(client):
+    import base64
+
+    headers = _create_conversation_user(client, "attachment-quota@example.com")
+    conversation = {
+        "title": "Quota des pièces jointes",
+        "messages": [{"id": "m1", "role": "user", "content": "Fichiers"}],
+        "version": 0,
+    }
+    assert client.put(
+        "/v1/conversations/quota-thread", headers=headers, json=conversation
+    ).status_code == 200
+
+    small = {
+        "name": "note.txt",
+        "mime_type": "text/plain",
+        "kind": "text",
+        "content_base64": base64.b64encode(b"x").decode("ascii"),
+    }
+    for attachment_id in ("quota-1", "quota-2", "quota-3"):
+        response = client.put(
+            f"/v1/conversations/quota-thread/attachments/{attachment_id}",
+            headers=headers,
+            json=small,
+        )
+        assert response.status_code == 200
+
+    over_count = client.put(
+        "/v1/conversations/quota-thread/attachments/quota-4",
+        headers=headers,
+        json=small,
+    )
+    assert over_count.status_code == 413
+
+    # Updating an existing attachment replaces its size; it must not count
+    # the old version twice in the aggregate byte quota.
+    replacement = dict(
+        small,
+        content_base64=base64.b64encode(b"updated").decode("ascii"),
+    )
+    updated = client.put(
+        "/v1/conversations/quota-thread/attachments/quota-1",
+        headers=headers,
+        json=replacement,
+    )
+    assert updated.status_code == 200
+
+
+def test_stream_fallback_detection_ignores_metadata_only_sse_events():
+    from app.services import stream_event_has_output
+
+    assert not stream_event_has_output(
+        b'{"choices":[{"delta":{"role":"assistant"}}]}'
+    )
+    assert not stream_event_has_output(
+        b'{"choices":[{"delta":{"content":""}}]}'
+    )
+    assert not stream_event_has_output(b'{"choices":[],"usage":{"total_tokens":1}}')
+    assert not stream_event_has_output(b"not-json")
+    assert stream_event_has_output(
+        b'{"choices":[{"delta":{"content":"Bonjour"}}]}'
+    )
+    assert stream_event_has_output(
+        b'{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"read_file"}}]}}]}'
+    )
