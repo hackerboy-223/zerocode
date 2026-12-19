@@ -377,11 +377,15 @@ def list_conversation_attachments(
 ) -> list[dict]:
     if principal.user.role == "guest":
         raise HTTPException(status_code=403, detail="Guest attachments are stored on this device only")
+    # Serialize quota checks for this conversation. PostgreSQL holds this row
+    # lock until commit, so concurrent uploads cannot both pass stale counts.
     conversation = db.scalar(
-        select(Conversation).where(
+        select(Conversation)
+        .where(
             Conversation.id == conversation_id,
             Conversation.user_id == principal.user.id,
         )
+        .with_for_update()
     )
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")
