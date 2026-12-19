@@ -636,3 +636,25 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{
 .agent-main{width:100%}
 .agent-rail{display:block;width:min(100%,480px);margin:0 auto;align-self:auto}
 @media(max-width:760px){.agent-layout{padding:12px 10px}.agent-rail{display:block}}
+
+
+/* Keep the workspace header pinned while the conversation panes scroll. */
+.app-shell{
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+}
+.main-area{
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+}
+.topbar{
+  position:sticky;
+  top:0;
+  z-index:12;
+  flex:0 0 58px;
+}
+@media(max-width:760px){
+  .topbar{flex-basis:54px}
+}
