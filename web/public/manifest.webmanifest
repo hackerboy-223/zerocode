@@ -1,0 +1,11 @@
+{
+  "name": "ZeroCode — Agent IA polyvalent",
+  "short_name": "ZeroCode",
+  "description": "Assistant IA pour apprendre, analyser, rédiger et développer.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090a0c",
+  "theme_color": "#090a0c"
+}
