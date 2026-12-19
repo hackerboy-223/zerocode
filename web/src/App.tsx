@@ -4,7 +4,7 @@ import { clearGuestAttachments, readAttachment, removeAttachments, saveAttachmen
 import { imageBlobToDataUrl, ingestLocalFile } from "./services/file-ingestion";
 import { base64ToBlob, blobToBase64 } from "./services/attachment-transfer";
 import { Virtuoso, type Components, type VirtuosoHandle } from "react-virtuoso";
-import { Activity, Archive, ArrowLeft, ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Clipboard, Code2, Command, Download, FileText, FolderOpen, Lightbulb, Menu, MessageSquare, MessageSquarePlus, MoreHorizontal, Paperclip, Pencil, Pin, Plus, RefreshCw, Search, Settings2, ShieldCheck, Square, SquarePen, Trash2, Workflow, X, XCircle } from "lucide-react";
+import { Activity, Archive, ArrowLeft, ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, ChevronDown, CircleHelp, Clipboard, Code2, Command, Download, FileText, FolderOpen, Lightbulb, MessageSquare, MessageSquarePlus, MoreHorizontal, Paperclip, Pencil, Pin, Plus, RefreshCw, Search, Settings2, ShieldCheck, Square, SquarePen, Trash2, Workflow, X, XCircle } from "lucide-react";
 
 const DEFAULT_API = "https://zerocode-cloud-api-2l3z.onrender.com";
 type Auth = { base_url:string; access_token:string; refresh_token:string; user:{id?:string; email?:string; role?:string} };
