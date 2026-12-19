@@ -50,15 +50,39 @@
         ]
       }
     </script>
+    <style>
+      .seo-prerender{min-height:100vh;box-sizing:border-box;padding:clamp(28px,7vw,88px);display:grid;align-content:center;gap:18px;background:#090a0c;color:#f5f5f5;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+      .seo-prerender>*{max-width:760px;margin:0}
+      .seo-prerender .eyebrow{color:#a3a3a3;font-size:12px;letter-spacing:.18em;font-weight:700}
+      .seo-prerender h1{font-size:clamp(38px,7vw,68px);line-height:1.04;letter-spacing:-.055em}
+      .seo-prerender h1 span{color:#a1a1aa}
+      .seo-prerender p{color:#b8b8bf;font-size:17px;line-height:1.75}
+      .seo-prerender h2{font-size:20px;margin-top:14px}
+      .seo-prerender ul{color:#d4d4d8;line-height:1.9;padding-left:22px}
+      .seo-prerender a{color:#8db7ff;text-decoration:none}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="seo-prerender">
+        <p class="eyebrow">ZEROCode · AGENT IA POLYVALENT</p>
+        <h1>Un agent IA,<br /><span>vraiment polyvalent.</span></h1>
+        <p>ZeroCode est un assistant intelligent conçu pour t'aider à réfléchir, apprendre, rédiger, analyser des documents, organiser tes idées et développer tes projets depuis une seule interface web.</p>
+        <h2>Deux espaces pour passer de l'idée à l'action</h2>
+        <ul>
+          <li><strong>ZeroCode Chat :</strong> pose tes questions, explore un sujet, travaille sur tes textes et analyse tes fichiers.</li>
+          <li><strong>LUPUS :</strong> connecte un dossier de projet pour explorer son code et préparer des modifications. Chaque écriture demande ton autorisation.</li>
+          <li><strong>Une interface mobile-first :</strong> retrouve ton espace de travail sur ordinateur, tablette et téléphone.</li>
+        </ul>
+        <p>Développé par H@CKERBOY. <a href="https://github.com/hackerboy-223/zerocode">Voir le code source et la documentation de ZeroCode</a>.</p>
+        <p>JavaScript est nécessaire pour utiliser l'application interactive.</p>
+      </main>
+    </div>
     <noscript>
       <main>
         <h1>ZeroCode — Agent IA polyvalent</h1>
         <p>ZeroCode t'aide à apprendre, réfléchir, analyser des documents, rédiger et développer.</p>
-        <p>Découvre aussi LUPUS, l'agent de travail de ZeroCode conçu pour explorer un projet et préparer des modifications vérifiables, soumises à ton autorisation.</p>
-        <p>JavaScript est nécessaire pour utiliser l'application web.</p>
+        <p>Découvre LUPUS, l'agent de travail qui explore un projet et prépare des modifications vérifiables soumises à ton autorisation.</p>
         <p><a href="https://github.com/hackerboy-223/zerocode">Code source et documentation de ZeroCode sur GitHub</a>.</p>
       </main>
     </noscript>
