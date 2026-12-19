@@ -635,7 +635,35 @@ async def proxy_chat(
                             if chunk.startswith(b"data:"):
                                 event_data = chunk[5:].strip()
                                 if event_data and event_data != b"[DONE]":
-                                    delivered_bytes = True
+                                    try:
+                                        event = json.loads(event_data)
+                                    except (TypeError, ValueError):
+                                        event = {}
+                                    # Role-only and other metadata deltas do not mean
+                                    # the user has received an answer. Keep fallback
+                                    # available until actual text or tool output starts.
+                                    choices = event.get("choices") if isinstance(event, dict) else None
+                                    if isinstance(choices, list):
+                                        for choice in choices:
+                                            if not isinstance(choice, dict):
+                                                continue
+                                            delta = choice.get("delta")
+                                            if not isinstance(delta, dict):
+                                                continue
+                                            text_content = delta.get("content")
+                                            has_text = (
+                                                isinstance(text_content, str) and bool(text_content)
+                                            ) or (
+                                                isinstance(text_content, list) and bool(text_content)
+                                            )
+                                            if (
+                                                has_text
+                                                or bool(delta.get("tool_calls"))
+                                                or bool(delta.get("function_call"))
+                                                or bool(delta.get("refusal"))
+                                            ):
+                                                delivered_bytes = True
+                                                break
                             yield chunk
                         return
                     except UpstreamError as exc:
