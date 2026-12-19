@@ -556,6 +556,43 @@ def release_request_lease(lease_id: str) -> None:
         return
 
 
+def stream_event_has_output(event_data: bytes) -> bool:
+    """Return true only when an SSE event contains user-visible answer/tool output."""
+    try:
+        event = json.loads(event_data)
+    except (TypeError, ValueError):
+        return False
+    if not isinstance(event, dict):
+        return False
+    choices = event.get("choices")
+    if not isinstance(choices, list):
+        return False
+    for choice in choices:
+        if not isinstance(choice, dict):
+            continue
+        delta = choice.get("delta")
+        if not isinstance(delta, dict):
+            continue
+        text_content = delta.get("content")
+        has_text = (
+            isinstance(text_content, str) and bool(text_content.strip())
+        ) or (
+            isinstance(text_content, list) and any(
+                bool(part.get("text", "").strip())
+                for part in text_content
+                if isinstance(part, dict) and isinstance(part.get("text", ""), str)
+            )
+        )
+        if (
+            has_text
+            or bool(delta.get("tool_calls"))
+            or bool(delta.get("function_call"))
+            or bool(delta.get("refusal"))
+        ):
+            return True
+    return False
+
+
 async def proxy_chat(
     *,
     db: Session,
@@ -634,36 +671,8 @@ async def proxy_chat(
                         async for chunk in stream_candidate(route):
                             if chunk.startswith(b"data:"):
                                 event_data = chunk[5:].strip()
-                                if event_data and event_data != b"[DONE]":
-                                    try:
-                                        event = json.loads(event_data)
-                                    except (TypeError, ValueError):
-                                        event = {}
-                                    # Role-only and other metadata deltas do not mean
-                                    # the user has received an answer. Keep fallback
-                                    # available until actual text or tool output starts.
-                                    choices = event.get("choices") if isinstance(event, dict) else None
-                                    if isinstance(choices, list):
-                                        for choice in choices:
-                                            if not isinstance(choice, dict):
-                                                continue
-                                            delta = choice.get("delta")
-                                            if not isinstance(delta, dict):
-                                                continue
-                                            text_content = delta.get("content")
-                                            has_text = (
-                                                isinstance(text_content, str) and bool(text_content)
-                                            ) or (
-                                                isinstance(text_content, list) and bool(text_content)
-                                            )
-                                            if (
-                                                has_text
-                                                or bool(delta.get("tool_calls"))
-                                                or bool(delta.get("function_call"))
-                                                or bool(delta.get("refusal"))
-                                            ):
-                                                delivered_bytes = True
-                                                break
+                                if event_data and event_data != b"[DONE]" and stream_event_has_output(event_data):
+                                    delivered_bytes = True
                             yield chunk
                         return
                     except UpstreamError as exc:
