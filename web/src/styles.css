@@ -585,3 +585,48 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{
 .markdown-code-body .hljs-selector-tag,
 .markdown-code-body .hljs-title,
 .markdown-code-body .hljs-function{color:#d4d4d8}
+
+
+/* Compact workspace: progressive disclosure instead of stacked panels. */
+.sidebar-options{margin:7px 2px 5px;border:1px solid #ffffff12;border-radius:8px;background:#ffffff03}
+.sidebar-options>summary,.quick-actions>summary,.agent-info-dropdown>summary{min-height:34px;display:flex;align-items:center;gap:8px;padding:0 9px;color:#a1a1aa;font-size:10px;font-weight:600;cursor:pointer;list-style:none;user-select:none}
+.sidebar-options>summary::-webkit-details-marker,.quick-actions>summary::-webkit-details-marker,.agent-info-dropdown>summary::-webkit-details-marker{display:none}
+.sidebar-options>summary svg:last-child,.quick-actions>summary svg:last-child,.agent-info-dropdown>summary svg:last-child{margin-left:auto;transition:transform .16s}
+.sidebar-options[open]>summary svg:last-child,.quick-actions[open]>summary svg:last-child,.agent-info-dropdown[open]>summary svg:last-child{transform:rotate(180deg)}
+.sidebar-options[open]>summary,.quick-actions[open]>summary,.agent-info-dropdown[open]>summary{color:#e4e4e7}
+.sidebar-options .thread-filters{margin:0;padding:0 8px 8px;gap:5px}
+.sidebar-options .thread-filters select,.sidebar-options .thread-filters input{height:30px;font-size:10px}
+.quick-actions{width:min(100%,430px);margin:18px auto 0;border:1px solid #ffffff16;border-radius:9px;background:#ffffff04;text-align:left}
+.quick-actions>summary{min-height:38px;padding:0 12px;color:#c4c4cc}
+.quick-actions-list{display:grid;gap:2px;padding:4px 6px 7px;border-top:1px solid #ffffff0d}
+.quick-actions-list button{min-height:36px;display:flex;align-items:center;gap:9px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:#d4d4d8;text-align:left;font-size:11px}
+.quick-actions-list button:hover{background:#ffffff09;color:#fff}
+.quick-actions-list button>svg:first-child{color:#a1a1aa}
+.quick-actions-list button>span{flex:1}
+.agent-rail{display:none}
+.agent-info-dropdown{width:min(100%,480px);margin:10px auto 0;border:1px solid #ffffff16;border-radius:9px;background:#ffffff04}
+.agent-info-dropdown>summary{min-height:38px;padding:0 12px;color:#c4c4cc}
+.agent-info-content{display:grid;gap:8px;padding:8px;border-top:1px solid #ffffff0d}
+.agent-info-content .rail-card{margin:0;padding:10px;border-radius:8px;box-shadow:none}
+.agent-info-content .rail-note{margin:0}
+.welcome-chat{width:min(100%,620px);padding:20px 18px 16px}
+.welcome-chat h1{font-size:clamp(30px,4.8vw,43px);line-height:1.12;letter-spacing:-1.7px;margin:13px 0 9px}
+.welcome-chat>p{max-width:500px;margin:0 auto;font-size:13px;line-height:1.55}
+.welcome-chat .welcome-symbol{width:40px;height:40px;margin-bottom:12px}
+.welcome-chat .welcome-foot{margin-top:18px;font-size:10px}
+.agent-welcome{max-width:650px;padding:22px 18px}
+.agent-welcome h1{font-size:clamp(34px,5vw,48px);margin:14px 0 8px}
+.agent-lead{font-size:14px}
+.agent-description{max-width:520px;font-size:11px;line-height:1.55}
+.agent-welcome>.workspace-connect{margin:12px 0 0}
+.lupus-quick-actions{margin-top:14px}
+@media(max-width:760px){
+ .welcome-chat{width:100%;padding:16px 10px 12px}
+ .welcome-chat h1{font-size:clamp(28px,8vw,36px)}
+ .welcome-chat>p{font-size:12px}
+ .welcome-chat .welcome-foot{margin-top:13px}
+ .quick-actions{margin-top:14px}
+ .agent-welcome{padding:16px 10px}
+ .agent-welcome h1{font-size:36px}
+ .agent-info-dropdown{margin-top:9px}
+}
