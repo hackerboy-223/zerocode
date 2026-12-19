@@ -630,3 +630,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{
  .agent-welcome h1{font-size:36px}
  .agent-info-dropdown{margin-top:9px}
 }
+
+/* Keep LUPUS context available inside its compact disclosure. */
+.agent-layout{width:min(100%,780px);grid-template-columns:minmax(0,1fr);gap:0;padding:14px 20px}
+.agent-main{width:100%}
+.agent-rail{display:block;width:min(100%,480px);margin:0 auto;align-self:auto}
+@media(max-width:760px){.agent-layout{padding:12px 10px}.agent-rail{display:block}}
