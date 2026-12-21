@@ -252,3 +252,29 @@
     flex: 0 0 auto;
   }
 }
+
+
+@media (max-width: 760px) {
+  /* The model picker must live in the right action cluster, never at viewport center. */
+  .topbar .top-actions .model-picker {
+    position: static !important;
+    inset: auto !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+    margin: 0 !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 92px !important;
+  }
+
+  .topbar .top-left .crumb-current {
+    max-width: min(30vw, 124px) !important;
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar .top-actions .model-picker {
+    max-width: 76px !important;
+  }
+}
