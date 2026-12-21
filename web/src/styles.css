@@ -2176,3 +2176,69 @@ button>svg{flex:0 0 auto}
 @media(max-width:380px){
  .composer-tools-trigger{width:40px;height:40px;min-width:40px;min-height:40px;flex-basis:40px}
 }
+
+
+/* Responsive pass: keep the composer usable on narrow phones and landscape. */
+.composer-tools-trigger{
+  gap:0;
+}
+.composer-tools-trigger svg:first-child{
+  width:22px;
+  height:22px;
+  min-width:22px;
+  min-height:22px;
+  margin:0;
+}
+.composer-tools-trigger svg:last-child{display:none}
+@media(max-width:760px){
+  .app-shell{min-height:0;height:100dvh;height:100svh}
+  .main-area{min-width:0;width:100%;min-height:0}
+  .chat-stage,.agent-stage{min-width:0}
+  .composer-wrap,.agent-composer-wrap{
+    width:100%;
+    max-width:100%;
+    padding-left:max(10px,env(safe-area-inset-left));
+    padding-right:max(10px,env(safe-area-inset-right));
+    padding-bottom:max(10px,env(safe-area-inset-bottom));
+  }
+  .composer{width:100%;min-width:0;padding:10px 10px 8px}
+  .composer textarea{min-width:0;max-width:100%;font-size:16px;line-height:1.45}
+  .composer-bottom{display:flex;gap:8px;align-items:center;min-width:0}
+  .composer-tools{flex:0 0 42px}
+  .composer-tools-trigger{width:42px;height:42px;min-width:42px;min-height:42px;flex:0 0 42px}
+  .composer-hint{flex:1;min-width:0;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px}
+  .send-btn,.agent-composer .send-btn{width:42px;height:42px;min-width:42px;min-height:42px;flex:0 0 42px;border-radius:50%}
+  .composer-note{padding-top:7px}
+  .conversation-virtual{min-width:0;width:100%}
+  .virtual-item{padding-left:12px;padding-right:12px}
+  .message{min-width:0;max-width:100%}
+  .message-body,.message-content{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .markdown-body pre{max-width:100%;overflow-x:auto}
+  .markdown-body table{display:block;max-width:100%;overflow-x:auto}
+}
+@media(max-width:520px){
+  .topbar{padding-left:9px;padding-right:9px}
+  .top-actions{min-width:0;gap:1px}
+  .crumb-current{max-width:32vw}
+  .model-chip{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .composer-hint{display:none}
+  .composer-bottom{justify-content:space-between}
+  .composer-tools-menu{width:min(230px,calc(100vw - 28px))}
+  .welcome{padding-left:15px;padding-right:15px}
+  .conversation{padding-left:12px;padding-right:12px}
+  .agent-layout{padding-left:13px;padding-right:13px}
+}
+@media(max-width:380px){
+  .composer-wrap,.agent-composer-wrap{padding-left:7px;padding-right:7px}
+  .composer{padding:8px 8px 7px}
+  .composer-tools,.composer-tools-trigger{width:40px;min-width:40px;flex-basis:40px}
+  .composer-tools-trigger{height:40px;min-height:40px}
+  .send-btn,.agent-composer .send-btn{width:40px;height:40px;min-width:40px;min-height:40px;flex-basis:40px}
+  .topbar{gap:4px}
+  .crumb-current{max-width:28vw}
+}
+@media(max-height:520px) and (max-width:760px){
+  .composer-note{display:none}
+  .welcome{padding-top:12px;padding-bottom:12px}
+  .agent-welcome{padding-top:10px;padding-bottom:10px}
+}
