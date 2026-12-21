@@ -54,6 +54,8 @@ jobs:
         working-directory: web
         run: |
           npx cap add android
+          mkdir -p android/app/src/main/java/app/zerocode/beta
+          cp android-native/MainActivity.java android/app/src/main/java/app/zerocode/beta/MainActivity.java
           npx cap sync android
 
       - name: Assemble debug APK
