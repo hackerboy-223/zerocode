@@ -1975,8 +1975,9 @@ button>svg{flex:0 0 auto}
   border-radius:8px!important;background:transparent!important;
   color:#e5e5e5!important;font-size:12px!important;
 }
+.header-overflow-install .pwa-install{position:relative!important}
 .header-overflow-install .pwa-install-trigger span{display:inline!important}
-.header-overflow-install .pwa-install-popover{right:0!important;top:calc(100% + 8px)!important}
+.header-overflow-install .pwa-install-popover{position:absolute!important;right:0!important;top:calc(100% + 8px)!important;left:auto!important;bottom:auto!important;transform:none!important}
 @media(max-width:400px){
   .topbar .top-actions{gap:8px!important}
   .topbar .top-actions>.pwa-install,
