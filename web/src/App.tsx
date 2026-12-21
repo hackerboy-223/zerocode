@@ -599,7 +599,7 @@ async function reloadConflictFromCloud(threadId:string){
  useEffect(()=>{
   if(!cloudSyncReady||!auth||auth.user.role==="guest")return;
   let cancelled=false;
-  let retryTimer:ReturnType<typeof window.setTimeout>|undefined;
+  let retryTimer:number|undefined;
   const timer=window.setTimeout(async()=>{
    let hasConflict=Object.keys(syncConflicts).length>0;
    let hasSyncError=false;
@@ -695,7 +695,7 @@ async function reloadConflictFromCloud(threadId:string){
  useEffect(()=>{
   if(!auth||auth.user.role==="guest"||pendingCloudAttachmentDeletesRef.current.size===0)return;
   let cancelled=false;
-  let retryTimer:ReturnType<typeof window.setTimeout>|undefined;
+  let retryTimer:number|undefined;
   const timer=window.setTimeout(async()=>{
    let session=auth;
    let failed=false;
@@ -898,7 +898,7 @@ async function reloadConflictFromCloud(threadId:string){
    setEditingMessageId(null);
   }else history=[...thread.messages,user];
   const assistantId=makeId();const controller=new AbortController();chatAbortRef.current=controller;
-  let answer="";let responseFinished=false;const requestStartedAt=performance.now();let reportedUsage:any=null;let requestTimedOut=false;let requestTimeout:ReturnType<typeof window.setTimeout>|undefined;
+  let answer="";let responseFinished=false;const requestStartedAt=performance.now();let reportedUsage:any=null;let requestTimedOut=false;let requestTimeout:number|undefined;
   const update=(value:string)=>setThreads(p=>p.map(t=>t.id===thread!.id?{...t,messages:[...history,{role:"assistant",content:value,id:assistantId}],updated:Date.now()}:t));
   setChatError("");shouldStickToBottomRef.current=true;setIsAtBottom(true);
   setThreads(p=>p.map(t=>t.id===thread!.id?{...t,title:t.messages.length?t.title:messageText.slice(0,42),messages:history,updated:Date.now()}:t));
@@ -1014,7 +1014,7 @@ async function reloadConflictFromCloud(threadId:string){
   const user:Message={role:"user",content:prompt,id:makeId()};
   const history=[...lupusHistory.current,{role:"user",content:prompt}];
   lupusHistory.current=history;setLupusMessages(p=>[...p,user]);setDraft("");setLupusBusy(true);setLupusStatus("Analyse de la mission");
-  let missionTimedOut=false;let requestTimeout:ReturnType<typeof window.setTimeout>|undefined;
+  let missionTimedOut=false;let requestTimeout:number|undefined;
   try{
    let session=auth;let finished=false;let toolCount=0;
    for(let step=0;step<8&&!finished&&!controller.signal.aborted;step++){
