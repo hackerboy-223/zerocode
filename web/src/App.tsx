@@ -841,7 +841,7 @@ async function reloadConflictFromCloud(threadId:string){
    const ids=threadsRef.current.flatMap(thread=>thread.messages.flatMap(message=>message.attachments||[]).map(item=>item.id));
    if(ids.length)void removeAttachments(attachmentOwner(activeAuth),ids).catch(()=>setNotice("Certains fichiers temporaires n’ont pas pu être nettoyés."));
   }
-  authRef.current=null;discardPendingAttachments();chatAbortRef.current?.abort();chatAbortRef.current=null;lupusAbortRef.current?.abort();lupusAbortRef.current=null;approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);setChatError("");setPendingAttachments([]);setEditingMessageId(null);setDraft("");lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");setAuth(null);setThreads([]);setActive(null);
+  authRef.current=null;discardPendingAttachments();chatAbortRef.current?.abort();chatAbortRef.current=null;lupusAbortRef.current?.abort();lupusAbortRef.current=null;approvalResolver.current?.("REFUSÉ : session fermée.");approvalResolver.current=null;setPendingWrite(null);setChatError("");setPendingAttachments([]);setEditingMessageId(null);setDraft("");lupusHistory.current=[];setLupusMessages([]);setWorkspaceHandle(null);setWorkspaceName("");sessionStorage.removeItem("zc.web.auth");const guestFallback:Auth={base_url:DEFAULT_API,access_token:"",refresh_token:"",user:{id:"guest",role:"guest"}};authRef.current=guestFallback;setAuth(guestFallback);setThreads([]);setActive(null);void continueAsGuest();
  }
  async function refreshToken(a:Auth):Promise<Auth>{
   const token=a.refresh_token;
@@ -866,15 +866,15 @@ async function reloadConflictFromCloud(threadId:string){
  function newThread(){discardPendingAttachments();const t:Thread={id:makeId(),title:"Nouvelle conversation",messages:[],updated:Date.now()};shouldStickToBottomRef.current=true;setIsAtBottom(true);setPendingAttachments([]);setEditingMessageId(null);setDraft("");setThreads(p=>[t,...p]);setActive(t.id);setMobileNav(false);setTimeout(()=>inputRef.current?.focus(),60);}
  function jumpToBottom(){shouldStickToBottomRef.current=true;setIsAtBottom(true);virtuosoRef.current?.autoscrollToBottom();}
  async function send(text=draft, options:{history?:Message[]}={}){
-  const prompt=text.trim();if((!prompt&&!pendingAttachments.length)||busy||!auth)return;
+  const prompt=text.trim();if((!prompt&&!pendingAttachments.length)||busy||!auth?.access_token){if(auth&&!auth.access_token)setNotice("La session invitée est en cours de préparation. Réessaie dans un instant.");return;}
   const messageText=prompt||"Analyse les fichiers joints.";
+  if(pendingAttachments.some(item=>item.status!=="ready")){setNotice("Attends que les pièces jointes soient prêtes ou retire celles en échec.");return;}
   let promptSignupAfterResponse=false;
   if(auth?.user.role==="guest"&&!options.history&&!editingMessageId){
    guestMessageCountRef.current+=1;
    try{localStorage.setItem("zc.web.guest.message-count",String(guestMessageCountRef.current));}catch{}
    try{promptSignupAfterResponse=guestMessageCountRef.current>=3&&localStorage.getItem("zc.web.guest.signup-dismissed")!=="1";}catch{promptSignupAfterResponse=guestMessageCountRef.current>=3;}
   }
-  if(pendingAttachments.some(item=>item.status!=="ready")){setNotice("Attends que les pièces jointes soient prêtes ou retire celles en échec.");return;}
   const historyHasImage=Boolean(current?.messages.some(message=>message.attachments?.some(item=>item.kind==="image")));
   const pendingHasImage=pendingAttachments.some(item=>item.kind==="image");
   const hasImages=historyHasImage||pendingHasImage;
@@ -1008,7 +1008,7 @@ async function reloadConflictFromCloud(threadId:string){
   approvalResolver.current=null;setPendingWrite(null);setLupusStatus("Modification refusée par l’utilisateur");
  }
  async function sendLupus(text=draft){
-  const prompt=text.trim();if(!prompt||lupusBusy||!auth)return;
+  const prompt=text.trim();if(!prompt||lupusBusy||!auth?.access_token)return;
   const controller=new AbortController();lupusAbortRef.current=controller;
   const user:Message={role:"user",content:prompt,id:makeId()};
   const history=[...lupusHistory.current,{role:"user",content:prompt}];
@@ -1154,7 +1154,7 @@ async function reloadConflictFromCloud(threadId:string){
    </>}
   </main>
   {authModalOpen&&isGuest&&<div className="signup-modal-backdrop" role="presentation" onClick={closeAuthModal}><section className="signup-modal" role="dialog" aria-modal="true" aria-labelledby="signup-modal-title" onClick={event=>event.stopPropagation()}><button type="button" className="signup-modal-close" aria-label="Fermer" onClick={closeAuthModal}><X size={18}/></button><div className="signup-modal-heading"><h2 id="signup-modal-title">{register?"Crée ton compte":"Ravi de te revoir"}</h2><p>{register?"Crée un compte pour retrouver tes conversations et continuer sur tes appareils.":"Connecte-toi pour retrouver ton espace ZeroCode."}</p></div><form className="auth-form signup-modal-form" onSubmit={authenticate}><label>E-mail<input type="email" value={email} onChange={event=>setEmail(event.target.value)} placeholder="toi@exemple.com" autoComplete="email" autoFocus required/></label><label>Mot de passe<input type="password" value={password} onChange={event=>setPassword(event.target.value)} placeholder="8 caractères minimum" autoComplete={register?"new-password":"current-password"} minLength={8} required/></label>{authError&&<div className="error" role="alert">{authError}</div>}<button className="primary auth-submit signup-submit" disabled={authBusy}>{authBusy?(register?"Création…":"Connexion…"):register?"Créer un compte":"Se connecter"}</button></form><div className="signup-modal-links">{register?<button type="button" onClick={()=>{setRegister(false);setAuthError("");}}>J’ai déjà un compte</button>:<button type="button" onClick={()=>{setRegister(true);setAuthError("");}}>Créer un compte</button>}<button type="button" onClick={closeAuthModal}>Continuer sans compte</button></div></section></div>}
-  {settingsOpen&&<div className="modal-backdrop" onClick={()=>setSettingsOpen(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span>COMPTE & SESSION</span><h2 id="settings-title">Paramètres</h2></div><button className="icon-btn" aria-label="Fermer les paramètres" onClick={()=>setSettingsOpen(false)}><X size={18}/></button></div><div className="account-row"><div className="avatar large">{(auth.user.email||"Z").slice(0,1).toUpperCase()}</div><div><b>{isGuest?"Mode invité":auth.user.email}</b><small>{isGuest?"Aucune conversation sauvegardée":"Compte connecté"}</small></div></div><button className="logout-btn" onClick={logout}>{isGuest?"Se connecter / créer un compte":"Se déconnecter"}</button><p className="modal-foot">{isGuest?"Les messages restent uniquement dans la mémoire de cet onglet. Ils disparaissent à son actualisation ou à sa fermeture.":"Cette session est indépendante de Desktop et du terminal. Elle reste active dans cet onglet."}</p></section></div>}
+  {settingsOpen&&<div className="modal-backdrop" onClick={()=>setSettingsOpen(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span>COMPTE & SESSION</span><h2 id="settings-title">Paramètres</h2></div><button className="icon-btn" aria-label="Fermer les paramètres" onClick={()=>setSettingsOpen(false)}><X size={18}/></button></div><div className="account-row"><div className="avatar large">{(auth.user.email||"Z").slice(0,1).toUpperCase()}</div><div><b>{isGuest?"Mode invité":auth.user.email}</b><small>{isGuest?"Aucune conversation sauvegardée":"Compte connecté"}</small></div></div><button className="logout-btn" onClick={()=>isGuest?openAuthModal(false):logout()}>{isGuest?"Se connecter / créer un compte":"Se déconnecter"}</button><p className="modal-foot">{isGuest?"Les messages restent uniquement dans la mémoire de cet onglet. Ils disparaissent à son actualisation ou à sa fermeture.":"Cette session est indépendante de Desktop et du terminal. Elle reste active dans cet onglet."}</p></section></div>}
   {notice&&<div className="toast" role="status" aria-live="polite">{notice}</div>}
  </div>;
 }
