@@ -1445,3 +1445,147 @@ html,body,#root{
 .pwa-install-cancel{margin-top:7px;border:1px solid #ffffff18;background:transparent;color:#ccc}
 .pwa-install-message{margin:10px 2px 0;color:#c8c8c8;font-size:11px;line-height:1.5}
 @media(max-width:420px){.pwa-install-trigger{width:34px;justify-content:center;padding:0}.pwa-install-trigger span{display:none}.pwa-install-popover{right:-42px}}
+
+
+/* Responsive-first interaction spacing: prevent controls from colliding on touch screens. */
+button{min-width:0}
+button>svg{flex:0 0 auto}
+.top-actions{min-width:0;gap:8px}
+.message-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.message-actions button{min-height:38px;padding:7px 10px;line-height:1.25}
+.write-approval-actions{display:flex;flex-wrap:wrap;gap:10px}
+.write-approval-actions button{min-width:0;min-height:44px;flex:1 1 170px;justify-content:center}
+.thread-metadata-form>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.thread-metadata-form>div button{min-height:40px;min-width:0}
+.sync-conflict-item>div{display:flex;flex-wrap:wrap;gap:8px}
+.sync-conflict-item button{min-height:40px;flex:1 1 120px}
+.preset-row{gap:8px}
+.preset-delete{width:40px;height:40px;min-width:40px}
+.preset-save-form{gap:8px}
+.preset-save-form input,.preset-save-form button{min-height:40px}
+.attachment-card>button{width:36px;height:36px;min-width:36px}
+.pwa-install-trigger{min-width:40px;min-height:40px;justify-content:center}
+.pwa-install-popover{max-width:calc(100vw - 24px);}
+
+/* On tablets, give the content the full working width instead of squeezing the LUPUS rail. */
+@media(max-width:1024px){
+  .topbar{padding-left:14px;padding-right:14px}
+  .top-left{min-width:0;flex:1 1 auto}
+  .crumb-current{max-width:24vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top-actions{flex:0 0 auto;gap:7px}
+  .top-actions .guest-chip,.top-actions .chat-metrics,
+  .top-actions .export-picker,.top-actions>[aria-label="Aide"]{display:none}
+  .pwa-install-trigger{width:40px;padding:0}
+  .pwa-install-trigger span{display:none}
+  .model-chip{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .agent-layout{
+    width:min(100%,880px);
+    grid-template-columns:minmax(0,1fr);
+    gap:14px;
+    padding:16px 20px 24px;
+  }
+  .agent-main{width:100%;min-width:0}
+  .agent-rail{
+    width:min(100%,700px);
+    margin:0 auto;
+    padding:0;
+    border:0;
+    align-self:auto;
+  }
+  .agent-info-dropdown{width:100%}
+}
+
+/* Phones: separate LUPUS input and actions into two rows, never compress controls together. */
+@media(max-width:760px){
+  .top-actions{gap:8px}
+  .top-actions>.icon-btn[aria-label="Menu et paramètres"]{
+    width:44px;height:44px;min-width:44px;min-height:44px;flex:0 0 44px;
+  }
+  .pwa-install-trigger{width:40px;height:40px;min-width:40px;min-height:40px;padding:0}
+  .pwa-install-popover{
+    position:fixed;
+    top:72px;
+    right:12px;
+    width:min(320px,calc(100vw - 24px));
+  }
+  .message-actions{gap:7px}
+  .message-actions button{min-height:40px;padding:7px 10px}
+  .write-approval-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  .write-approval-actions button{width:100%;min-height:44px}
+  .thread-metadata-form>div{grid-template-columns:minmax(0,1fr);gap:8px}
+  .thread-metadata-form>div button{width:100%;min-height:42px}
+  .thread-menu-toggle{width:40px;height:40px;min-width:40px}
+  .thread-row{gap:5px;min-height:42px}
+  .preset-delete{width:42px;height:42px;min-width:42px}
+  .preset-save-form input,.preset-save-form button{min-height:42px}
+  .attachment-card>button{width:40px;height:40px;min-width:40px}
+
+  .agent-composer{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:stretch;
+    gap:8px;
+  }
+  .agent-composer>textarea{
+    flex:1 1 100%;
+    width:100%;
+    min-width:0;
+  }
+  .agent-composer>.composer-bottom{
+    display:flex!important;
+    flex:1 1 100%;
+    width:100%;
+    min-width:0;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding-top:3px;
+  }
+  .agent-composer .composer-hint{display:none!important}
+  .agent-composer .preset-toggle{
+    width:42px;
+    height:42px;
+    min-width:42px;
+    min-height:42px;
+    flex:0 0 42px;
+  }
+  .agent-composer .send-btn{
+    width:44px;
+    height:44px;
+    min-width:44px;
+    min-height:44px;
+    flex:0 0 44px;
+  }
+  .agent-composer .preset-panel{
+    left:8px;
+    right:8px;
+    width:auto;
+    max-width:none;
+  }
+}
+
+/* Extra-small phones and narrow browser windows. */
+@media(max-width:420px){
+  .auth-card{padding:22px 20px}
+  .auth-intro{padding:28px 0 22px}
+  .auth-intro h1{font-size:clamp(30px,9vw,36px);letter-spacing:-1.3px}
+  .topbar{padding-left:8px;padding-right:8px}
+  .top-actions{gap:7px}
+  .composer-wrap,.agent-composer-wrap{padding-left:8px;padding-right:8px}
+  .composer{gap:7px;padding-left:7px;padding-right:7px}
+  .composer .preset-toggle,.composer .attach-button{
+    width:40px;height:40px;min-width:40px;min-height:40px;flex:0 0 40px;
+  }
+  .composer .send-btn{width:44px;height:44px;min-width:44px;min-height:44px;flex:0 0 44px}
+  .write-approval{margin-left:10px;margin-right:10px;max-width:calc(100% - 20px)}
+  .write-approval-head{gap:8px}
+  .write-approval-head>div{min-width:0;overflow-wrap:anywhere}
+  .write-approval-size{overflow-wrap:anywhere}
+}
+
+/* Keep focus and touch feedback clear without introducing hover-only affordances. */
+@media(hover:none){
+  .message-actions{opacity:1}
+  .message-actions button,.icon-btn,.thread-menu-toggle,.preset-toggle,.attach-button,
+  .pwa-install-trigger,.workspace-connect{transition:none}
+}
