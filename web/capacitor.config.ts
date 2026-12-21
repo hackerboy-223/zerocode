@@ -1,8 +1,9 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "app.zerocode.beta",
-  appName: "ZeroCode Beta",
+  // A new application ID guarantees a clean beta install beside older test builds.
+  appId: "app.zerocode.beta7",
+  appName: "ZeroCode Beta 7",
   webDir: "dist",
   android: {
     allowMixedContent: false,
