@@ -67,7 +67,7 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[*settings.origins, "https://localhost"],
+    allow_origins=[*settings.origins, "https://localhost", "https://zerocode-web-sable.vercel.app"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Client"],
