@@ -2139,3 +2139,40 @@ button>svg{flex:0 0 auto}
     transition: none;
   }
 }
+
+
+/* Compact message tools menu: presets and attachments share one control. */
+.composer-tools{position:relative;display:flex;align-items:center;flex:0 0 auto}
+.composer-tools-trigger{
+ width:42px;height:42px;min-width:42px;min-height:42px;
+ display:inline-flex;align-items:center;justify-content:center;gap:2px;
+ padding:0;border:1px solid #ffffff1c;border-radius:50%;
+ background:#202020;color:#f1f1f1;cursor:pointer;
+}
+.composer-tools-trigger:hover,.composer-tools-trigger[aria-expanded="true"]{background:#303030;border-color:#ffffff35}
+.composer-tools-trigger svg:first-child{width:19px;height:19px}
+.composer-tools-trigger svg:last-child{width:12px;height:12px;margin-left:-3px}
+.composer-tools-menu{
+ position:absolute;z-index:90;left:0;bottom:calc(100% + 9px);
+ width:205px;padding:6px;border:1px solid #ffffff1c;border-radius:13px;
+ background:#202020;box-shadow:0 14px 36px #000b;
+}
+.composer-tools-menu button{
+ width:100%;min-height:43px;display:flex;align-items:center;gap:10px;
+ padding:0 11px;border:0;border-radius:8px;background:transparent;
+ color:#e8e8e8;text-align:left;font-size:13px;cursor:pointer;
+}
+.composer-tools-menu button:hover{background:#ffffff0d}
+.composer-tools-menu button:disabled{opacity:.42;cursor:not-allowed}
+.guest-retry-link{
+ min-height:36px;padding:0 12px;border:1px solid #ffffff25;border-radius:18px;
+ background:#242424;color:#ededed;font-size:12px;font-weight:600;white-space:nowrap;
+}
+.guest-retry-link:disabled{opacity:.6;cursor:wait}
+@media(max-width:760px){
+ .composer-tools-trigger{width:42px;height:42px;min-width:42px;min-height:42px;flex:0 0 42px}
+ .composer-tools-menu{left:0;bottom:calc(100% + 8px);width:min(220px,calc(100vw - 32px))}
+}
+@media(max-width:380px){
+ .composer-tools-trigger{width:40px;height:40px;min-width:40px;min-height:40px;flex-basis:40px}
+}
