@@ -1657,3 +1657,49 @@ button>svg{flex:0 0 auto}
     flex-basis:42px;width:42px;min-width:42px;height:42px;min-height:42px;
   }
 }
+
+
+/* Composer icon consistency: preset and attachment use the same optical size. */
+@media(max-width:760px){
+  .composer .preset-toggle,
+  .composer .attach-button{
+    width:42px;
+    min-width:42px;
+    height:42px;
+    min-height:42px;
+    flex:0 0 42px;
+    padding:0;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:50%;
+    line-height:0;
+  }
+  .composer .preset-toggle svg,
+  .composer .attach-button svg{
+    width:24px;
+    height:24px;
+    min-width:24px;
+    min-height:24px;
+    flex:0 0 24px;
+    stroke-width:1.9;
+  }
+}
+@media(max-width:380px){
+  .composer .preset-toggle,
+  .composer .attach-button{
+    width:40px;
+    min-width:40px;
+    height:40px;
+    min-height:40px;
+    flex-basis:40px;
+  }
+  .composer .preset-toggle svg,
+  .composer .attach-button svg{
+    width:23px;
+    height:23px;
+    min-width:23px;
+    min-height:23px;
+    flex-basis:23px;
+  }
+}
