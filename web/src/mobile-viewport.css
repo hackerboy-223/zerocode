@@ -211,3 +211,44 @@
     flex-basis: 40px !important;
   }
 }
+
+
+@media (max-width: 760px) {
+  /* Keep only the high-value header controls on the narrow viewport. */
+  .topbar .top-actions .guest-chip,
+  .topbar .top-actions .chat-metrics,
+  .topbar .top-actions .export-picker,
+  .topbar .top-actions > .icon-btn[aria-label="Aide"] {
+    display: none !important;
+  }
+
+  .topbar .top-left .breadcrumb,
+  .topbar .top-left .crumb-sep {
+    display: none !important;
+  }
+
+  .topbar .top-left .crumb-current {
+    display: block;
+    max-width: min(34vw, 150px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  .topbar .top-actions .model-chip {
+    max-width: 92px;
+    min-width: 0;
+    padding: 7px 8px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .topbar .top-actions .model-chip .model-brand {
+    display: none;
+  }
+
+  .topbar .top-actions .model-chip > svg {
+    flex: 0 0 auto;
+  }
+}
