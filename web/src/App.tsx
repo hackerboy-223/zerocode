@@ -146,7 +146,7 @@ function loadPromptPresets(key:string):PromptPreset[]{
 function apiError(data:any){return String(data?.detail?.message||data?.detail||data?.error||data?.message||"Une erreur est survenue.");}
 
 export default function App(){
- const [auth,setAuth]=useState<Auth|null>(()=>readAuth()||{base_url:DEFAULT_API,access_token:"",refresh_token:"",user:{id:"guest",role:"guest"}});
+ const [auth,setAuth]=useState<Auth>(()=>readAuth()||{base_url:DEFAULT_API,access_token:"",refresh_token:"",user:{id:"guest",role:"guest"}});
  const authRef=useRef<Auth|null>(readAuth()||{base_url:DEFAULT_API,access_token:"",refresh_token:"",user:{id:"guest",role:"guest"}}); authRef.current=auth;
  const [authModalOpen,setAuthModalOpen]=useState(false);
  const authModalOpenRef=useRef(false);
