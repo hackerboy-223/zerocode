@@ -1841,3 +1841,146 @@ button>svg{flex:0 0 auto}
     border-radius:20px;
   }
 }
+
+
+/* Mobile header: one flex row, with the back action left and controls right. */
+@media(max-width:760px){
+  .topbar{
+    display:flex!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:8px!important;
+    padding-left:8px!important;
+    padding-right:8px!important;
+  }
+  .topbar .top-left{
+    position:relative!important;
+    inset:auto!important;
+    left:auto!important;
+    top:auto!important;
+    transform:none!important;
+    display:flex!important;
+    flex:0 0 44px!important;
+    width:44px!important;
+    min-width:44px!important;
+    justify-content:flex-start!important;
+  }
+  .topbar .top-left .menu-toggle{
+    position:static!important;
+    flex:0 0 44px!important;
+    width:44px!important;
+    min-width:44px!important;
+    height:44px!important;
+  }
+  .topbar .top-actions{
+    position:relative!important;
+    inset:auto!important;
+    transform:none!important;
+    display:flex!important;
+    flex:1 1 auto!important;
+    align-items:center!important;
+    justify-content:flex-end!important;
+    flex-wrap:nowrap!important;
+    min-width:0!important;
+    width:auto!important;
+    height:auto!important;
+    margin:0!important;
+    gap:8px!important;
+  }
+  .topbar .top-actions .model-picker{
+    position:relative!important;
+    inset:auto!important;
+    transform:none!important;
+    z-index:1!important;
+    display:block!important;
+    flex:0 1 auto!important;
+    min-width:0!important;
+    max-width:116px!important;
+    margin:0!important;
+  }
+  .topbar .top-actions .model-chip{
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:116px!important;
+    min-height:40px!important;
+    height:40px!important;
+    padding:0 9px!important;
+    gap:5px!important;
+    overflow:hidden!important;
+    white-space:nowrap!important;
+    text-overflow:ellipsis!important;
+  }
+  .topbar .top-actions .model-brand,
+  .topbar .top-actions .model-indicator{display:none!important}
+  .topbar .top-actions .model-menu{
+    top:calc(100% + 7px)!important;
+    right:0!important;
+    left:auto!important;
+    transform:none!important;
+  }
+  .topbar .top-actions .login-link{
+    position:static!important;
+    flex:0 0 auto!important;
+    min-width:max-content!important;
+    width:auto!important;
+    height:40px!important;
+    min-height:40px!important;
+    margin:0!important;
+    padding:0 10px!important;
+    border-radius:20px!important;
+    font-size:11px!important;
+    line-height:1!important;
+    white-space:nowrap!important;
+    overflow:visible!important;
+  }
+  .topbar .top-actions .pwa-install,
+  .topbar .top-actions .header-help-action,
+  .topbar .top-actions .header-settings-action{display:flex!important;flex:0 0 auto!important}
+  .topbar .top-actions .header-help-action,
+  .topbar .top-actions .header-settings-action{
+    width:40px!important;height:40px!important;min-width:40px!important;
+    min-height:40px!important;border:1px solid #ffffff12!important;
+    border-radius:50%!important;background:#202020!important;
+  }
+  .topbar .top-actions .header-overflow{display:none!important}
+  .topbar .top-actions .guest-chip,
+  .topbar .top-actions .chat-metrics,
+  .topbar .top-actions .export-picker{display:none!important}
+}
+.header-overflow{position:relative;display:none;flex:0 0 auto}
+.header-overflow-trigger{
+  width:40px;height:40px;min-width:40px;min-height:40px;
+  border:1px solid #ffffff16;border-radius:50%;background:#202020;color:#f2f2f2;
+}
+.header-overflow-menu{
+  position:absolute;z-index:80;top:calc(100% + 8px);right:0;
+  width:190px;padding:6px;border:1px solid #ffffff1c;border-radius:12px;
+  background:#202020;box-shadow:0 14px 36px #000b;
+}
+.header-overflow-menu>button{
+  width:100%;min-height:42px;display:flex;align-items:center;gap:10px;
+  padding:0 10px;border:0;border-radius:8px;background:transparent;
+  color:#e5e5e5;text-align:left;font-size:12px;
+}
+.header-overflow-menu>button:hover{background:#ffffff0c}
+.header-overflow-install{padding:3px 0}
+.header-overflow-install .pwa-install{display:block!important}
+.header-overflow-install .pwa-install-trigger{
+  width:100%!important;min-width:0!important;height:42px!important;
+  min-height:42px!important;justify-content:flex-start!important;
+  gap:10px!important;padding:0 10px!important;border:0!important;
+  border-radius:8px!important;background:transparent!important;
+  color:#e5e5e5!important;font-size:12px!important;
+}
+.header-overflow-install .pwa-install-trigger span{display:inline!important}
+.header-overflow-install .pwa-install-popover{right:0!important;top:calc(100% + 8px)!important}
+@media(max-width:400px){
+  .topbar .top-actions{gap:8px!important}
+  .topbar .top-actions>.pwa-install,
+  .topbar .top-actions>.header-help-action,
+  .topbar .top-actions>.header-settings-action{display:none!important}
+  .topbar .top-actions>.header-overflow{display:block!important}
+}
