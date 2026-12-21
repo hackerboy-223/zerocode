@@ -1783,3 +1783,52 @@ button>svg{flex:0 0 auto}
     background:#363636!important;
   }
 }
+
+
+/* Chat-first account flow: compact, keyboard-safe authentication dialog. */
+.login-link{
+  min-height:36px;padding:0 13px;border:1px solid #ffffff20;border-radius:18px;
+  background:transparent;color:#e7e7e7;font-size:12px;font-weight:600;
+  white-space:nowrap;transition:background .18s,border-color .18s;
+}
+.login-link:hover{background:#ffffff0c;border-color:#ffffff38}
+.signup-modal-backdrop{
+  position:fixed;inset:0;z-index:120;display:grid;place-items:center;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+  overflow-y:auto;background:rgba(0,0,0,.7);backdrop-filter:blur(3px);
+}
+.signup-modal{
+  position:relative;width:min(360px,100%);max-height:min(88dvh,calc(100dvh - 32px));
+  overflow-y:auto;overscroll-behavior:contain;padding:30px 26px 24px;
+  border:1px solid #ffffff1c;border-radius:18px;background:#171717;
+  color:#f5f5f5;box-shadow:0 24px 80px #0009;
+}
+.signup-modal-close{
+  position:absolute;top:12px;right:12px;display:grid;place-items:center;
+  width:34px;height:34px;border:0;border-radius:50%;background:#ffffff0b;color:#bdbdbd;
+}
+.signup-modal-heading{padding:3px 24px 0 0}
+.signup-modal-heading h2{margin:0;font-size:22px;line-height:1.25;letter-spacing:-.6px;font-weight:700}
+.signup-modal-heading p{margin:9px 0 0;color:#a6a6a6;font-size:12px;line-height:1.6}
+.signup-modal-form{margin-top:18px}
+.signup-modal-form label{margin:13px 0;color:#d0d0d0;font-size:12px}
+.signup-modal-form input{
+  height:44px!important;border:1px solid #ffffff20!important;border-radius:10px!important;
+  background:#101010!important;color:#f5f5f5!important;font-size:14px!important;
+}
+.signup-modal-form input:focus{border-color:#ffffff55!important;box-shadow:0 0 0 3px #ffffff0c!important}
+.signup-modal-form .auth-submit{height:44px;margin-top:17px;border:0;border-radius:10px;background:#f1f1f1;color:#111;box-shadow:none}
+.signup-modal-form .auth-submit:hover{filter:brightness(.94);transform:none}
+.signup-modal-links{display:flex;flex-direction:column;align-items:center;gap:13px;margin-top:19px}
+.signup-modal-links button{padding:2px 4px;border:0;background:none;color:#bdbdbd;font-size:12px}
+.signup-modal-links button:first-child{color:#e4e4e4;font-weight:600}
+.signup-modal-links button:hover{color:#fff;text-decoration:underline}
+@media(max-height:620px){
+  .signup-modal-backdrop{place-items:start center;padding-top:max(10px,env(safe-area-inset-top));}
+  .signup-modal{max-height:calc(100dvh - 20px);margin:auto 0}
+}
+@media(max-width:420px){
+  .login-link{min-height:36px;padding:0 10px;font-size:11px}
+  .signup-modal{padding:26px 20px 22px;border-radius:16px}
+}
+@media(prefers-reduced-motion:reduce){.login-link{transition:none}}
