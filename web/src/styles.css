@@ -1832,3 +1832,12 @@ button>svg{flex:0 0 auto}
   .signup-modal{padding:26px 20px 22px;border-radius:16px}
 }
 @media(prefers-reduced-motion:reduce){.login-link{transition:none}}
+
+@media(max-width:760px){
+  .topbar .top-actions{gap:6px!important}
+  .topbar .top-actions>[aria-label="Menu et paramètres"]{display:none!important}
+  .topbar .top-actions .login-link{
+    min-height:40px;height:40px;padding:0 8px;font-size:10px;
+    border-radius:20px;
+  }
+}
