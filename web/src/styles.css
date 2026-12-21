@@ -1589,3 +1589,71 @@ button>svg{flex:0 0 auto}
   .message-actions button,.icon-btn,.thread-menu-toggle,.preset-toggle,.attach-button,
   .pwa-install-trigger,.workspace-connect{transition:none}
 }
+
+
+/* Mobile chat composer: give the message field its own full-width row. */
+@media(max-width:760px){
+  .composer-wrap{
+    padding:8px 10px max(10px,env(safe-area-inset-bottom));
+  }
+  .composer{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:flex-start;
+    gap:6px 8px;
+    min-height:0;
+    padding:10px 10px 8px;
+    border-radius:26px;
+  }
+  .composer>textarea{
+    order:0;
+    flex:1 0 100%;
+    width:100%;
+    min-width:0;
+    min-height:42px;
+    max-height:144px;
+    padding:5px 4px 8px;
+    overflow-y:auto;
+    scrollbar-width:none;
+  }
+  .composer>textarea::-webkit-scrollbar{display:none;width:0}
+  .composer-bottom{display:contents}
+  .composer .preset-toggle,
+  .composer .attach-button{
+    order:1;
+    flex:0 0 42px;
+    width:42px;
+    min-width:42px;
+    height:42px;
+    min-height:42px;
+    align-self:center;
+  }
+  .composer .send-btn{
+    order:1;
+    flex:0 0 44px;
+    width:44px;
+    min-width:44px;
+    height:44px;
+    min-height:44px;
+    margin-left:auto;
+    align-self:center;
+  }
+  .composer .attachment-list{
+    order:2;
+    flex:1 0 100%;
+    width:100%;
+    min-width:0;
+  }
+  .composer-hint,.composer-note{display:none!important}
+}
+@media(max-width:380px){
+  .composer-wrap{padding-left:8px;padding-right:8px}
+  .composer{gap:5px 7px;padding:9px 9px 7px}
+  .composer .preset-toggle,.composer .attach-button{
+    flex-basis:40px;width:40px;min-width:40px;height:40px;min-height:40px;
+  }
+  .composer .send-btn{
+    flex-basis:42px;width:42px;min-width:42px;height:42px;min-height:42px;
+  }
+}
