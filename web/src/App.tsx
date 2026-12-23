@@ -1203,7 +1203,7 @@ async function reloadConflictFromCloud(threadId:string){
      if(event.target instanceof Element&&event.target.closest(".message-actions"))return;
      if(longPressTriggeredRef.current){longPressTriggeredRef.current=false;return;}
      if(window.matchMedia("(hover: none)").matches)setVisibleMessageActionsId(value=>value===m.id?null:m.id);
-     if(messageMenuId!==m.id)setMessageMenuId(null);
+     setMessageMenuId(null);
     }}
    >
     <div className="message-avatar">{m.role==="assistant"?<MessageSquare size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div>
