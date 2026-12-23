@@ -2362,3 +2362,30 @@ button>svg{flex:0 0 auto}
     width:44px;min-width:44px;height:44px;min-height:44px;flex-basis:44px;
   }
 }
+
+
+/* Keep message controls below the bubble, never inside its surface. */
+.message-stack{
+  flex:1 1 auto;
+  min-width:0;
+}
+.message.user .message-stack{
+  width:min(82%,680px);
+  max-width:100%;
+  flex:0 1 auto;
+}
+.message.assistant .message-stack{
+  width:100%;
+  max-width:100%;
+}
+.message.user .message-body{
+  width:100%;
+  max-width:100%;
+}
+.message-actions{
+  width:100%;
+  justify-content:flex-start;
+}
+.message.user .message-actions{
+  justify-content:flex-end;
+}
