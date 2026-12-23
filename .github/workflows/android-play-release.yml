@@ -39,7 +39,7 @@ jobs:
 
       - name: Install web and Capacitor dependencies
         working-directory: web
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Build ZeroCode web bundle
         working-directory: web
