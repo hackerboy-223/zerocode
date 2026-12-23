@@ -2189,7 +2189,7 @@ button>svg{flex:0 0 auto}
   min-height:22px;
   margin:0;
 }
-.composer-tools-trigger svg:last-child{display:none}
+.composer-tools-trigger svg:last-child{display:block}
 @media(max-width:760px){
   .app-shell{min-height:0;height:100dvh;height:100svh}
   .main-area{min-width:0;width:100%;min-height:0}
@@ -2241,4 +2241,124 @@ button>svg{flex:0 0 auto}
   .composer-note{display:none}
   .welcome{padding-top:12px;padding-bottom:12px}
   .agent-welcome{padding-top:10px;padding-bottom:10px}
+}
+
+
+/* Message actions: compact icon controls revealed only on intent. */
+.message-actions{
+  height:0;
+  margin-top:0;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  overflow:visible;
+  transition:height .16s ease,margin-top .16s ease,opacity .16s ease;
+}
+.message:hover .message-actions,
+.message:focus-within .message-actions,
+.message.message-actions-visible .message-actions{
+  height:44px;
+  margin-top:8px;
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+}
+.message-actions button{
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+  padding:0;
+  display:grid;
+  place-items:center;
+  border:1px solid transparent;
+  border-radius:50%;
+  background:transparent;
+  color:#9a9da5;
+}
+.message-actions button:hover:not(:disabled){
+  border-color:#ffffff18;
+  background:#ffffff0c;
+  color:#f4f4f5;
+}
+.message-actions button:disabled{opacity:.35;cursor:not-allowed}
+.message-actions-more{position:relative;display:flex;align-items:center}
+.message-actions-menu{
+  position:absolute;
+  z-index:40;
+  right:0;
+  bottom:calc(100% + 7px);
+  width:min(176px,calc(100vw - 76px));
+  padding:5px;
+  border:1px solid #ffffff1c;
+  border-radius:12px;
+  background:#242424;
+  box-shadow:0 14px 32px #0009;
+}
+.message-actions .message-actions-menu button{
+  width:100%;
+  min-height:44px;
+  height:44px;
+  display:flex;
+  justify-content:flex-start;
+  gap:10px;
+  padding:0 11px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:#e8e8e8;
+  text-align:left;
+  font-size:13px;
+}
+.message-actions .message-actions-menu button:hover:not(:disabled){background:#ffffff0d}
+@media(hover:none){
+  .message:not(.message-actions-visible):not(:focus-within) .message-actions{
+    height:0;
+    margin-top:0;
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+  }
+  .message.message-actions-visible .message-actions,
+  .message:focus-within .message-actions{
+    height:44px;
+    margin-top:8px;
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+  }
+  .message-actions button,.icon-btn,.thread-menu-toggle,.preset-toggle,.attach-button,
+  .pwa-install-trigger,.workspace-connect{transition:none}
+}
+
+/* Compact composer with left-side tools and a right-aligned send control. */
+@media(max-width:760px){
+  .composer{gap:4px 7px;padding:8px 9px 6px}
+  .composer>textarea{
+    min-height:36px;
+    max-height:144px;
+    padding:3px 4px 5px;
+    line-height:1.4;
+  }
+  .composer-tools{order:1;margin-right:auto;flex:0 0 44px}
+  .composer-tools-trigger{
+    width:44px;height:44px;min-width:44px;min-height:44px;flex:0 0 44px;
+  }
+  .composer-tools-trigger svg{width:22px;height:22px}
+  .composer .send-btn{
+    order:1;
+    width:44px;height:44px;min-width:44px;min-height:44px;flex:0 0 44px;
+    margin-left:auto;
+  }
+  .composer-hint{display:none!important}
+}
+@media(max-width:380px){
+  .composer-wrap,.agent-composer-wrap{padding-left:7px;padding-right:7px}
+  .composer{padding:7px 8px 6px}
+  .composer-tools,.composer-tools-trigger{
+    width:44px;min-width:44px;height:44px;min-height:44px;flex-basis:44px;
+  }
+  .composer .send-btn{
+    width:44px;min-width:44px;height:44px;min-height:44px;flex-basis:44px;
+  }
 }
