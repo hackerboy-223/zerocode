@@ -1207,9 +1207,11 @@ async function reloadConflictFromCloud(threadId:string){
     }}
    >
     <div className="message-avatar">{m.role==="assistant"?<MessageSquare size={15}/>:<span>{(auth.user.email||"U").slice(0,1).toUpperCase()}</span>}</div>
-    <div className="message-body">
+    <div className="message-stack">
+     <div className="message-body">
      <div className="message-name">{m.role==="assistant"?"ZeroCode":"Toi"}</div>
      <div className="message-content">{m.attachments&&m.attachments.length>0&&<AttachmentCards items={m.attachments}/>}<MarkdownRenderer content={m.content}/></div>
+     </div>
      <div className="message-actions" aria-label="Actions du message">
       <button type="button" onClick={event=>{event.stopPropagation();void copyMessage(m.content);}} aria-label="Copier le message" title="Copier"><Clipboard size={17}/></button>
       {m.role==="user"&&<button type="button" disabled={busy} onClick={event=>{event.stopPropagation();beginEdit(m);}} aria-label="Modifier le message" title="Modifier"><Pencil size={17}/></button>}
