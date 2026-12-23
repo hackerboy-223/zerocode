@@ -2389,3 +2389,62 @@ button>svg{flex:0 0 auto}
 .message.user .message-actions{
   justify-content:flex-end;
 }
+
+
+/* Final mobile chat refinements: keep tools left, send right, and tighten composer. */
+@media (max-width: 760px) {
+  .composer {
+    padding: 5px 8px 4px;
+    gap: 4px 7px;
+  }
+
+  .composer > textarea {
+    min-height: 34px;
+    max-height: 132px;
+    padding: 0 4px 2px;
+    line-height: 1.4;
+  }
+
+  .composer .composer-tools {
+    order: 1;
+    margin-right: 0 !important;
+    justify-self: start;
+  }
+
+  .composer .send-btn {
+    order: 2;
+    margin-left: auto !important;
+    justify-self: end;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    flex: 0 0 44px;
+  }
+
+  .virtual-item {
+    padding-bottom: 20px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .composer {
+    padding: 4px 7px 3px;
+    gap: 3px 6px;
+  }
+
+  .composer > textarea {
+    min-height: 34px;
+    padding-top: 0;
+    padding-bottom: 1px;
+  }
+
+  .composer .composer-tools,
+  .composer .composer-tools-trigger {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    flex: 0 0 44px;
+  }
+}
