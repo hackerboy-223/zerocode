@@ -967,7 +967,7 @@ async function reloadConflictFromCloud(threadId:string){
     const combinedText=textBlocks.filter(Boolean).join("\n\n");
     return {role:message.role,content:imageBlocks.length?[{type:"text",text:combinedText},...imageBlocks]:combinedText};
    }));
-   const requestBody=JSON.stringify({model:requestModel,messages:outboundMessages,stream:true,stream_options:{include_usage:true},...(highThinking?{reasoning_effort:"high",max_tokens:16384}:{})});
+   const requestBody=JSON.stringify({model:requestModel,messages:outboundMessages,stream:true,stream_options:{include_usage:true},...(highThinking?{reasoning_effort:"high"}:{})});
    if(requestBody.length>110000)throw new Error("Cette conversation approche la limite de taille Cloud. Exporte-la puis démarre un nouveau fil ou retire des pièces jointes.");
    if(outboundMessages.length>100)throw new Error("Cette conversation contient trop de messages pour une seule requête. Démarre un nouveau fil.");
    const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:requestBody,signal:controller.signal});
@@ -1063,7 +1063,7 @@ async function reloadConflictFromCloud(threadId:string){
   try{
    let session=auth;let finished=false;let toolCount=0;
    for(let step=0;step<8&&!finished&&!controller.signal.aborted;step++){
-    const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:[{role:"system",content:LUPUS_SYSTEM_PROMPT},...history],...(workspaceHandle?{tools:LUPUS_TOOLS,tool_choice:"auto"}:{}),stream:true,stream_options:{include_usage:true},...(highThinking?{reasoning_effort:"high",max_tokens:16384}:{})}),signal:controller.signal});
+    const request=()=>fetch(session.base_url+"/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({model:"auto",messages:[{role:"system",content:LUPUS_SYSTEM_PROMPT},...history],...(workspaceHandle?{tools:LUPUS_TOOLS,tool_choice:"auto"}:{}),stream:true,stream_options:{include_usage:true},...(highThinking?{reasoning_effort:"high"}:{})}),signal:controller.signal});
     requestTimeout=window.setTimeout(()=>{missionTimedOut=true;controller.abort();},120000);
     let response=await request();if(response.status===401){session=await refreshToken(session);response=await request();}
     if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(apiError(d));}
