@@ -3014,3 +3014,20 @@ button>svg{flex:0 0 auto}
     justify-content: space-between !important;
   }
 }
+
+
+/* Match the native APK: transparent, floating workspace header. */
+.topbar {
+  background: transparent !important;
+  border-bottom-color: transparent !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+}
+@media (max-width: 760px) {
+  .topbar {
+    background: transparent !important;
+    border-bottom-color: transparent !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+  }
+}
