@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-beta-${{ github.ref }}
@@ -64,10 +64,27 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
-      - name: Upload beta APK
+      - name: Upload beta APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZeroCode-Beta-${{ github.run_number }}
+          name: ZeroCode-Android-Beta
           path: web/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish rolling Android beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view android-beta --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create android-beta \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --title "ZeroCode Android Beta" \
+              --notes "Dernière version bêta Android de ZeroCode. Cette publication est mise à jour automatiquement à chaque build réussi."
+          fi
+          gh release upload android-beta \
+            "web/android/app/build/outputs/apk/debug/app-debug.apk#ZeroCode-Android-Beta.apk" \
+            --clobber \
+            --repo "$GITHUB_REPOSITORY"
