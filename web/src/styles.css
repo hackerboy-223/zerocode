@@ -2448,3 +2448,238 @@ button>svg{flex:0 0 auto}
     flex: 0 0 44px;
   }
 }
+
+
+/* Desktop layout refinement: give navigation room and make the chat start useful. */
+@media (min-width: 761px) {
+  .sidebar {
+    width: 280px !important;
+    flex: 0 0 280px !important;
+    padding: 20px 15px 14px !important;
+  }
+  .composer-wrap {
+    left: 280px !important;
+  }
+  .side-brand {
+    gap: 10px;
+    padding: 2px 8px 25px;
+  }
+  .side-brand b { font-size: 17px !important; }
+  .brand-edition { font-size: 9px !important; color: #a1a1aa !important; }
+  .new-chat, .search-chat {
+    min-height: 44px !important;
+    font-size: 13px !important;
+    padding-inline: 13px !important;
+  }
+  .side-link {
+    min-height: 44px !important;
+    padding: 10px 12px !important;
+    font-size: 13px !important;
+  }
+  .side-label, .history-label {
+    padding: 25px 11px 11px !important;
+    color: #b0b4bc !important;
+    font-size: 10px !important;
+    letter-spacing: .09em !important;
+  }
+  .thread-item {
+    min-height: 39px !important;
+    padding: 10px 9px !important;
+    color: #c0c4cc !important;
+    font-size: 12px !important;
+  }
+  .profile { min-height: 54px; padding: 10px 9px !important; }
+  .profile b { font-size: 12px !important; }
+  .profile small { color: #b4bac4 !important; font-size: 10px !important; }
+  .cloud-status { font-size: 11px !important; color: #c0c4cc !important; }
+  .status-pill { color: #d3d6dc !important; font-size: 9px !important; }
+  .top-actions { gap: 10px !important; }
+  .top-actions > .pwa-install,
+  .top-actions > .guest-chip,
+  .top-actions > .export-picker,
+  .top-actions > .chat-metrics,
+  .top-actions > .header-help-action,
+  .top-actions > .header-settings-action { display: none !important; }
+  .top-actions > .header-overflow {
+    display: block !important;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+  }
+  .header-overflow-trigger {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    border: 1px solid #ffffff20 !important;
+    border-radius: 10px !important;
+    background: #292929 !important;
+    color: #f2f2f2 !important;
+  }
+  .header-overflow-menu { width: 220px !important; }
+}
+
+/* Guest mode must be understandable before the first message is sent. */
+.guest-session-banner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 58px;
+  padding: 9px clamp(16px, 3vw, 32px);
+  border-bottom: 1px solid #ffffff14;
+  background: #181a1e;
+  color: #f2f2f4;
+}
+.guest-session-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border: 1px solid #ffffff20;
+  border-radius: 9px;
+  background: #25282e;
+  color: #e4e7ed;
+}
+.guest-session-copy {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.guest-session-copy b { color: #f4f4f5; font-size: 12px; }
+.guest-session-copy span { color: #c0c4cc; font-size: 11px; line-height: 1.4; }
+.guest-session-banner > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  flex: 0 0 auto;
+  padding: 0 12px;
+  border: 1px solid #ffffff26;
+  border-radius: 8px;
+  background: #e5e7eb;
+  color: #111318;
+  font-size: 11px;
+  font-weight: 700;
+}
+.guest-session-banner > button:hover { background: #fff; }
+
+/* Replace the empty-looking prompt pills with a compact launch panel. */
+.welcome-chat {
+  width: min(100%, 760px) !important;
+  padding: clamp(22px, 4vh, 42px) 22px 34px !important;
+}
+.welcome-chat .welcome-symbol { margin-bottom: 15px !important; }
+.welcome-chat .welcome-eyebrow { color: #c0c4cc !important; }
+.welcome-chat h1 { margin-top: 14px !important; margin-bottom: 12px !important; }
+.welcome-chat > p { max-width: 620px !important; color: #c0c4cc !important; font-size: 14px !important; }
+.quick-actions-inline {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  width: 100%;
+  max-width: 700px !important;
+  margin-top: 24px !important;
+}
+.quick-actions-inline button {
+  display: grid !important;
+  grid-template-columns: 36px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 11px !important;
+  min-height: 72px !important;
+  padding: 11px 13px !important;
+  border: 1px solid #ffffff1b !important;
+  border-radius: 11px !important;
+  background: #17191d !important;
+  color: #f0f1f3 !important;
+  white-space: normal;
+}
+.quick-actions-inline button:hover {
+  background: #22252a !important;
+  border-color: #ffffff42 !important;
+}
+.quick-action-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #ffffff18;
+  border-radius: 9px;
+  background: #23262c;
+  color: #e4e7ed;
+}
+.quick-action-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.quick-action-copy b { color: #f0f1f3; font-size: 12px; font-weight: 650; }
+.quick-action-copy small { color: #b6bbc4; font-size: 10px; font-weight: 400; line-height: 1.4; }
+.quick-action-arrow { color: #aeb4be; }
+.welcome-chat .welcome-foot { margin-top: 17px !important; }
+.welcome-chat .lupus-cta { min-height: 44px; }
+
+/* Clear hierarchy for secondary information and generation metadata. */
+.chat-metrics { color: #b5bbc5 !important; font-size: 10px !important; }
+.model-chip { color: #e3e5e9 !important; font-size: 11px !important; }
+.breadcrumb { color: #b9bec7 !important; }
+.crumb-current { color: #f0f1f3 !important; }
+.composer-hint, .composer-note, .composer-note small { color: #b2b7c0 !important; }
+.profile small, .agent-history-empty small, .side-search input::placeholder { color: #aeb4be !important; }
+.nav-caption { color: #b0b5be !important; }
+.search-chat { color: #d2d5db !important; }
+.search-chat > span { color: #a6adb8 !important; }
+.thread-filters select, .thread-filters input { color: #ededf0 !important; }
+
+/* The composer stays clear of the final message without adding a blank spacer. */
+@media (min-width: 761px) {
+  .chat-stage { padding-bottom: 166px !important; }
+}
+.header-menu-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 11px 12px;
+  border-bottom: 1px solid #ffffff16;
+  color: #c3c7cf;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.header-menu-meta svg { flex: 0 0 auto; margin-top: 1px; color: #e0e3e9; }
+
+@media (max-width: 760px) {
+  .guest-session-banner {
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px 12px;
+  }
+  .guest-session-icon { display: none; }
+  .guest-session-copy b { font-size: 11px; }
+  .guest-session-copy span { font-size: 10px; }
+  .guest-session-banner > button {
+    min-height: 34px;
+    max-width: 122px;
+    padding: 0 9px;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  .welcome-chat { padding: 20px 14px 28px !important; }
+  .quick-actions-inline {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+    margin-top: 19px !important;
+  }
+  .quick-actions-inline button { min-height: 64px !important; }
+  .quick-action-copy small { font-size: 10px; }
+}
+@media (max-width: 390px) {
+  .guest-session-banner { flex-wrap: wrap; }
+  .guest-session-copy { flex-basis: calc(100% - 6px); }
+  .guest-session-banner > button { width: 100%; max-width: none; }
+}
