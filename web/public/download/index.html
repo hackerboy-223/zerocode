@@ -34,6 +34,18 @@ section.block{padding:76px 0;border-bottom:1px solid #f0f0f2}.section-top{displa
 .mobile-panel{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:30px;align-items:center;border-radius:22px;padding:30px;background:#f5f5f7}.mobile-panel h3{font-size:27px;font-weight:700;letter-spacing:-.05em;margin:0 0 9px}.mobile-panel p{font-size:13px;color:#6e6e73;max-width:620px;margin:0}.mobile-aside{font:10px/2.1 var(--mono);color:#6e6e73;border-left:1px solid #d2d2d7;padding-left:24px}
 .faq{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}.faq details{border-top:1px solid var(--line);padding:17px 0}.faq summary{font-size:13px;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:#6e6e73;font:16px var(--mono)}.faq details[open] summary:after{content:"−"}.faq p{font-size:12px;color:#6e6e73;line-height:1.75;margin:12px 0 0}
 .android-panel{display:flex;align-items:center;justify-content:space-between;gap:24px;border-radius:22px;background:#f5f5f7;padding:26px}.android-copy{max-width:620px}.android-label{font:10px var(--mono);color:#6e6e73;margin:0 0 10px}.android-panel h3{font-size:26px;letter-spacing:-.05em;margin:0 0 8px}.android-panel p:not(.android-label){font-size:13px;color:#6e6e73;margin:0}.android-action{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0}.android-action small{font-size:10px;color:#86868b}
+
+/* Interactive ZeroCode wordmark */
+.particle-feature{padding:34px 0 52px;border-bottom:1px solid #f0f0f2}
+.particle-wrap{display:grid;grid-template-columns:minmax(210px,.72fr) minmax(0,1.28fr);align-items:center;gap:34px}
+.particle-copy .eyebrow{margin-bottom:10px}
+.particle-copy h2{font-size:clamp(25px,3.2vw,36px);line-height:1.08;letter-spacing:-.06em;margin:0 0 10px}
+.particle-copy p:last-child{font-size:13px;color:#6e6e73;line-height:1.7;margin:0;max-width:360px}
+.particle-surface{min-width:0;padding:8px 18px 12px;border-radius:18px;background:#f5f5f7}
+#particle-field{display:block;width:100%;height:142px;touch-action:pan-y;cursor:crosshair}
+.particle-hint{display:block;text-align:right;color:#86868b;font:9px var(--mono);letter-spacing:.09em}
+@media(max-width:650px){.particle-feature{padding:26px 0 36px}.particle-wrap{grid-template-columns:1fr;gap:16px}.particle-copy h2{font-size:28px}#particle-field{height:112px}.particle-surface{padding:8px 10px 10px}}
+
 footer{padding:25px 0;background:#f5f5f7;color:#6e6e73;font-size:11px}.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.foot a{color:#424245}.foot a:hover{color:var(--blue)}
 @media(max-width:850px){.hero-grid{grid-template-columns:minmax(0,1fr) 220px;gap:25px}.section-top{grid-template-columns:115px 1fr;gap:20px}.edition-list article{grid-template-columns:115px 1fr;gap:9px 18px}.edition-list article a{grid-column:2}}
 @media(max-width:650px){.wrap{width:calc(100% - 36px)}header{height:52px}nav{gap:12px;font-size:11px}nav a:not(.nav-cta){display:none}.hero{padding:54px 0 46px}.hero-grid{grid-template-columns:1fr;gap:28px}.hero h1{font-size:clamp(48px,13vw,68px)}.hero-copy{font-size:16px}.hero-actions .btn{flex:1}.hero-meta{gap:12px}.trust-inner{justify-content:flex-start;gap:7px 15px;padding:12px 0;font-size:10px}.trust-inner span+span:before{margin-right:8px}section.block{padding:54px 0}.section-top{grid-template-columns:1fr;gap:7px;margin-bottom:24px}.section-top h2{font-size:35px}.os-panel{padding:15px}.os-panel-head{flex-direction:column}.download-grid{grid-template-columns:1fr}.download-card{min-height:128px;padding:17px}.terminal-content{align-items:stretch;flex-direction:column}.copy{align-self:flex-start}.mobile-panel{grid-template-columns:1fr;padding:20px}.mobile-aside{border-left:0;border-top:1px solid #d2d2d7;padding:10px 0 0;display:flex;gap:18px}.edition-list article{grid-template-columns:1fr;gap:7px}.edition-list article a{grid-column:auto}.faq{grid-template-columns:1fr}.android-panel{align-items:flex-start;flex-direction:column;padding:21px}.android-action{align-items:stretch;width:100%}.android-action .btn{width:100%}.foot{line-height:1.9}}
@@ -46,6 +58,21 @@ footer{padding:25px 0;background:#f5f5f7;color:#6e6e73;font-size:11px}.foot{disp
 <header><div class="wrap head"><a class="brand" href="/" aria-label="ZeroCode, accueil"><span class="brand-mark">Z.</span><span class="brand-word">Zero<span>Code</span></span></a><nav aria-label="Navigation principale"><a href="#desktop">Desktop</a><a href="#terminal">Terminal</a><a href="#android">Android</a><a href="#mobile">Web</a><a class="nav-cta" href="https://github.com/hackerboy-223/zerocode/releases/latest" target="_blank" rel="noopener noreferrer">Toutes les releases ↗</a></nav></div></header>
 <main id="main">
 <section class="hero"><div class="wrap hero-grid"><div class="hero-copy-column"><p class="eyebrow">ZeroCode / Centre de téléchargement / Version stable</p><h1>ZeroCode.<br><span>Prêt à installer.</span></h1><p class="hero-copy">Retrouve les distributions officielles de ZeroCode, les commandes d’installation et les notes de version. Sélectionne ta plateforme pour accéder au paquet adapté à ton environnement.</p><div class="hero-actions"><a class="btn btn-primary" href="#desktop">Voir les téléchargements</a><a class="btn btn-secondary" href="https://github.com/hackerboy-223/zerocode/releases/latest" target="_blank" rel="noopener noreferrer">Consulter les versions GitHub</a></div><div class="hero-meta"><span>WINDOWS</span><span>macOS</span><span>LINUX</span><span>WEB</span></div></div><aside class="release-note"><p class="release-kicker">DERNIÈRE VERSION STABLE</p><p class="release-version">1.0.0</p><p>Publication officielle · 22 novembre 2026<br>Paquets Desktop et moteur Python.</p><a href="https://github.com/hackerboy-223/zerocode/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer">Notes et fichiers de la version ↗</a></aside></div></section>
+
+<section class="particle-feature" aria-labelledby="particle-title">
+ <div class="wrap particle-wrap">
+  <div class="particle-copy">
+   <p class="eyebrow">INTERACTION / TOUCH</p>
+   <h2 id="particle-title">ZeroCode prend forme.</h2>
+   <p>Fais glisser ton doigt ou ta souris sur les points. Ils s’écartent au contact, puis se rassemblent pour reformer le nom.</p>
+  </div>
+  <div class="particle-surface">
+   <canvas id="particle-field" aria-label="ZeroCode formé de particules interactives">ZEROCODE</canvas>
+   <span class="particle-hint">TOUCHE / GLISSE POUR DISPERSER</span>
+  </div>
+ </div>
+</section>
+
 <div class="trustbar"><div class="wrap trust-inner"><span><strong>Développé par H@CKERBOY</strong></span><span>Distribution via GitHub Releases</span><span>Intégrité vérifiable · SHA-256</span></div></div>
 <section class="block" id="android"><div class="wrap"><div class="section-top"><div class="section-no">02 / ANDROID</div><div><h2>ZeroCode, dans ta poche.</h2><p>Installe la dernière bêta Android directement depuis la publication officielle GitHub. Le lien reste identique et pointe vers le dernier APK publié avec succès.</p></div></div><div class="android-panel"><div class="android-copy"><p class="android-label">ANDROID · VERSION BÊTA</p><h3>Essayer ZeroCode sur Android.</h3><p>APK Android · Build bêta continue · Publication GitHub officielle. Autorise l’installation depuis cette source si Android te le demande.</p></div><div class="android-action"><a class="btn btn-primary" href="https://github.com/hackerboy-223/zerocode/releases/download/android-beta/app-debug.apk" download>Télécharger l’APK ↓</a><small>Dernière build bêta disponible</small></div></div></div></section>
 <section class="block" id="desktop"><div class="wrap"><div class="section-top"><div class="section-no">01 / APPLICATION</div><div><h2>Téléchargements Desktop.</h2><p>Les liens ci-dessous pointent vers les fichiers de la version 1.0.0. Sélectionne Windows, macOS ou Linux pour afficher les formats disponibles.</p></div></div>
@@ -70,6 +97,68 @@ const ua=navigator.userAgent.toLowerCase();let os='linux';if(/windows/.test(ua))
 const commands={linux:{label:'SHELL · INSTALL.SH',value:'curl -fsSL https://raw.githubusercontent.com/hackerboy-223/zerocode/main/install.sh | bash'},windows:{label:'POWERSHELL · INSTALL.PS1',value:'irm https://raw.githubusercontent.com/hackerboy-223/zerocode/main/install.ps1 | iex'}};
 document.querySelectorAll('[data-command]').forEach(btn=>btn.addEventListener('click',()=>{const item=commands[btn.dataset.command];document.querySelectorAll('[data-command]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));document.getElementById('terminal-label').textContent=item.label;document.getElementById('install-command').textContent=item.value;}));
 document.getElementById('copy-command').addEventListener('click',async()=>{const button=document.getElementById('copy-command'),text=document.getElementById('install-command').textContent;try{await navigator.clipboard.writeText(text);button.textContent='Copié ✓';}catch{button.textContent='Copie indisponible';}setTimeout(()=>button.textContent='Copier la commande',1600);});
+
+
+/* Interactive particle wordmark: pointer + touch, with restrained motion. */
+(()=>{
+ const canvas=document.getElementById('particle-field');
+ if(!canvas)return;
+ const ctx=canvas.getContext('2d');
+ if(!ctx)return;
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const particles=[];
+ let width=0,height=0,dpr=1,pointer=null,pointerDown=false,raf=0;
+ const resize=()=>{
+  const rect=canvas.getBoundingClientRect();
+  width=Math.max(1,rect.width);height=Math.max(1,rect.height);
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const off=document.createElement('canvas');
+  off.width=Math.round(width);off.height=Math.round(height);
+  const mask=off.getContext('2d',{willReadFrequently:true});
+  if(!mask)return;
+  const fontSize=Math.min(106,width/5.7,height*.76);
+  mask.clearRect(0,0,off.width,off.height);
+  mask.fillStyle='#000';mask.textAlign='center';mask.textBaseline='middle';
+  mask.font='700 '+fontSize+'px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+  mask.fillText('ZEROCODE',width/2,height/2+2);
+  const pixels=mask.getImageData(0,0,off.width,off.height).data;
+  const step=width<520?4.5:5;
+  particles.length=0;
+  for(let y=2;y<height-2;y+=step)for(let x=2;x<width-2;x+=step){
+   if(pixels[(Math.floor(y)*off.width+Math.floor(x))*4+3]>80)particles.push({x,y,tx:x,ty:y,vx:0,vy:0});
+  }
+  paint();
+ };
+ const paint=()=>{
+  ctx.clearRect(0,0,width,height);
+  for(const p of particles){ctx.beginPath();ctx.arc(p.x,p.y,1.35,0,Math.PI*2);ctx.fillStyle='#1769c2';ctx.fill();}
+ };
+ const frame=()=>{
+  raf=0;let moving=false;ctx.clearRect(0,0,width,height);
+  for(const p of particles){
+   if(pointer){
+    const dx=p.x-pointer.x,dy=p.y-pointer.y,distance=Math.hypot(dx,dy)||.001,radius=58;
+    if(distance<radius){const force=(radius-distance)/radius*3.6;p.vx+=dx/distance*force;p.vy+=dy/distance*force;}
+   }
+   p.vx+=(p.tx-p.x)*.052;p.vy+=(p.ty-p.y)*.052;p.vx*=.84;p.vy*=.84;p.x+=p.vx;p.y+=p.vy;
+   if(Math.abs(p.tx-p.x)>.18||Math.abs(p.ty-p.y)>.18||Math.abs(p.vx)+Math.abs(p.vy)>.12)moving=true;
+   ctx.beginPath();ctx.arc(p.x,p.y,1.35,0,Math.PI*2);ctx.fillStyle='#1769c2';ctx.fill();
+  }
+  if(pointer||moving)raf=requestAnimationFrame(frame);
+ };
+ const wake=()=>{if(!reduced&&!raf)raf=requestAnimationFrame(frame);};
+ const updatePointer=event=>{const rect=canvas.getBoundingClientRect();pointer={x:event.clientX-rect.left,y:event.clientY-rect.top};wake();};
+ canvas.addEventListener('pointerdown',event=>{if(event.pointerType==='touch'||event.pointerType==='pen'){pointerDown=true;updatePointer(event);}});
+ canvas.addEventListener('pointermove',event=>{if(event.pointerType==='mouse'||pointerDown)updatePointer(event);});
+ const release=()=>{pointerDown=false;pointer=null;wake();};
+ canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
+ canvas.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse')release();});
+ if('ResizeObserver'in window)new ResizeObserver(resize).observe(canvas);else window.addEventListener('resize',resize,{passive:true});
+ resize();
+})();
+
 
 /* GSAP: reveals courts, sans effets de cartes standardisés */
 window.addEventListener('DOMContentLoaded',()=>{
