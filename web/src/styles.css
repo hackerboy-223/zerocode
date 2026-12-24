@@ -2985,3 +2985,32 @@ button>svg{flex:0 0 auto}
     display: none !important;
   }
 }
+
+
+/* Keep composer actions anchored to opposite edges on every mobile width. */
+@media (max-width: 760px) {
+  .composer .composer-bottom {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 0 0 100% !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+
+  .composer .composer-tools {
+    flex: 0 0 42px !important;
+    margin: 0 auto 0 0 !important;
+  }
+
+  .composer .send-btn {
+    flex: 0 0 42px !important;
+    margin: 0 0 0 auto !important;
+  }
+
+  .agent-composer .composer-bottom {
+    width: 100% !important;
+    justify-content: space-between !important;
+  }
+}
