@@ -25,7 +25,11 @@
 :root{color-scheme:light;--bg:#fff;--ink:#1d1d1f;--muted:#6e6e73;--line:#d2d2d7;--blue:#06c;--max:1080px;--sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:70px;background:#fff}body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}a{color:inherit;text-decoration:none}button{font:inherit}a:focus-visible,button:focus-visible{outline:3px solid #0071e3;outline-offset:4px}[hidden]{display:none!important}::selection{background:#cce4ff}.wrap{width:min(var(--max),calc(100% - 48px));margin-inline:auto}.skip-link{position:absolute;top:-60px;left:16px;z-index:100;background:#111;color:#fff;padding:10px 14px}.skip-link:focus{top:12px}
 header{height:54px;position:sticky;top:0;z-index:20;background:rgba(255,255,255,.88);border-bottom:1px solid rgba(0,0,0,.08);backdrop-filter:saturate(180%) blur(18px)}.head{height:100%;display:flex;align-items:center;justify-content:space-between}.brand{display:inline-flex;align-items:center;gap:8px;font-size:17px;font-weight:700;letter-spacing:-.055em}.brand-mark{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#1d1d1f;color:#fff;font-size:13px;font-weight:800}.brand-word span{font-weight:450;color:#6e6e73}nav{display:flex;align-items:center;gap:25px;color:#424245;font-size:12px}nav a:hover{color:var(--blue)}.nav-cta{color:var(--blue)}
-.hero{padding:90px 0 76px;background:linear-gradient(180deg,#fbfbfd,#fff)}.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:48px;align-items:center}.eyebrow{font-size:12px;font-weight:600;color:#6e6e73;margin:0 0 18px}.hero h1{font-size:clamp(54px,8vw,88px);font-weight:700;line-height:.99;letter-spacing:-.075em;margin:0 0 22px}.hero h1 span{color:#6e6e73}.hero-copy{font-size:19px;line-height:1.5;color:#6e6e73;max-width:650px;margin:0}.hero-actions{display:flex;align-items:center;gap:12px;margin-top:28px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 19px;border-radius:999px;font-size:13px;font-weight:600;transition:background .18s,transform .18s}.btn:hover{transform:translateY(-1px)}.btn-primary{background:var(--blue);color:#fff}.btn-primary:hover{background:#0077ed}.btn-secondary{color:var(--blue);border:1px solid #c7c7cc}.btn-secondary:hover{background:#f5f5f7}.hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:27px;color:#86868b;font:10px var(--mono);letter-spacing:.08em}.release-note{padding:24px;border-radius:22px;background:#f5f5f7}.release-kicker{font:600 10px var(--mono);color:#6e6e73;margin:0}.release-version{font-size:46px;line-height:1;font-weight:700;letter-spacing:-.07em;margin:18px 0 12px}.release-note p:not(.release-kicker):not(.release-version){font-size:12px;color:#6e6e73;line-height:1.7;margin:0 0 17px}.release-note a{font-size:12px;color:var(--blue);font-weight:600}
+.hero{padding:90px 0 76px;background:linear-gradient(180deg,#fbfbfd,#fff)}.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:48px;align-items:center}.eyebrow{font-size:12px;font-weight:600;color:#6e6e73;margin:0 0 18px}.hero h1{font-size:clamp(54px,8vw,88px);font-weight:700;line-height:.99;letter-spacing:-.075em;margin:0 0 22px}.hero h1 span{color:#6e6e73}
+.hero h1 .hero-particle-word{display:inline-block;position:relative;vertical-align:baseline;padding:14px 28px;margin:-14px -28px;color:var(--ink)!important;line-height:inherit}
+.hero h1 .hero-particle-text{display:block;visibility:hidden;color:var(--ink)}
+.hero-particle-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible;touch-action:pan-y;cursor:crosshair}
+.hero-copy{font-size:19px;line-height:1.5;color:#6e6e73;max-width:650px;margin:0}.hero-actions{display:flex;align-items:center;gap:12px;margin-top:28px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 19px;border-radius:999px;font-size:13px;font-weight:600;transition:background .18s,transform .18s}.btn:hover{transform:translateY(-1px)}.btn-primary{background:var(--blue);color:#fff}.btn-primary:hover{background:#0077ed}.btn-secondary{color:var(--blue);border:1px solid #c7c7cc}.btn-secondary:hover{background:#f5f5f7}.hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:27px;color:#86868b;font:10px var(--mono);letter-spacing:.08em}.release-note{padding:24px;border-radius:22px;background:#f5f5f7}.release-kicker{font:600 10px var(--mono);color:#6e6e73;margin:0}.release-version{font-size:46px;line-height:1;font-weight:700;letter-spacing:-.07em;margin:18px 0 12px}.release-note p:not(.release-kicker):not(.release-version){font-size:12px;color:#6e6e73;line-height:1.7;margin:0 0 17px}.release-note a{font-size:12px;color:var(--blue);font-weight:600}
 .trustbar{border-block:1px solid #f0f0f2}.trust-inner{min-height:52px;display:flex;align-items:center;justify-content:center;gap:28px;flex-wrap:wrap;color:#6e6e73;font-size:11px}.trust-inner strong{color:#1d1d1f}.trust-inner span+span:before{content:"";display:inline-block;width:3px;height:3px;border-radius:50%;background:#a1a1a6;margin:0 14px 3px 0}
 section.block{padding:76px 0;border-bottom:1px solid #f0f0f2}.section-top{display:grid;grid-template-columns:145px minmax(0,1fr);gap:28px;margin-bottom:30px}.section-no{font:10px var(--mono);color:#86868b;padding-top:9px}.section-top h2{font-size:clamp(32px,4.5vw,48px);font-weight:700;line-height:1.08;letter-spacing:-.065em;margin:0 0 12px}.section-top p{color:#6e6e73;font-size:14px;max-width:680px;margin:0;line-height:1.7}
 .os-tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);margin:0 0 20px}.os-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:#6e6e73;padding:13px 2px;font-size:13px;font-weight:600;cursor:pointer}.os-tab[aria-selected=true]{color:#1d1d1f;border-color:#1d1d1f}.os-tab:hover{color:var(--blue)}.os-panel{border:1px solid #e5e5e7;border-radius:20px;background:#fff;padding:25px}.os-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:22px}.os-panel-head h3{font-size:22px;font-weight:650;letter-spacing:-.04em;margin:0}.os-panel-head p{margin:5px 0 0;color:#6e6e73;font-size:12px}.recommended{font-size:10px;color:#6e6e73;background:#f5f5f7;border-radius:999px;padding:7px 11px}.download-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.download-card{background:#f5f5f7;border:1px solid transparent;border-radius:16px;padding:18px;display:flex;flex-direction:column;min-height:158px;transition:background .18s,border-color .18s,transform .18s}.download-card:hover{background:#fff;border-color:#d2d2d7;transform:translateY(-2px)}.file-type{font:10px var(--mono);color:#6e6e73}.download-card strong{font-size:16px;font-weight:650;margin-top:15px}.download-card small{color:#6e6e73;font-size:11px;margin-top:5px}.download-link{display:flex;justify-content:space-between;margin-top:auto;padding-top:20px;color:var(--blue);font-size:12px;font-weight:600}.os-note{color:#6e6e73;font-size:11px;margin:16px 0 0;line-height:1.7}.auto-note{margin-top:15px;color:#86868b;font:10px var(--mono)}
@@ -34,17 +38,6 @@ section.block{padding:76px 0;border-bottom:1px solid #f0f0f2}.section-top{displa
 .mobile-panel{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:30px;align-items:center;border-radius:22px;padding:30px;background:#f5f5f7}.mobile-panel h3{font-size:27px;font-weight:700;letter-spacing:-.05em;margin:0 0 9px}.mobile-panel p{font-size:13px;color:#6e6e73;max-width:620px;margin:0}.mobile-aside{font:10px/2.1 var(--mono);color:#6e6e73;border-left:1px solid #d2d2d7;padding-left:24px}
 .faq{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}.faq details{border-top:1px solid var(--line);padding:17px 0}.faq summary{font-size:13px;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:#6e6e73;font:16px var(--mono)}.faq details[open] summary:after{content:"−"}.faq p{font-size:12px;color:#6e6e73;line-height:1.75;margin:12px 0 0}
 .android-panel{display:flex;align-items:center;justify-content:space-between;gap:24px;border-radius:22px;background:#f5f5f7;padding:26px}.android-copy{max-width:620px}.android-label{font:10px var(--mono);color:#6e6e73;margin:0 0 10px}.android-panel h3{font-size:26px;letter-spacing:-.05em;margin:0 0 8px}.android-panel p:not(.android-label){font-size:13px;color:#6e6e73;margin:0}.android-action{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0}.android-action small{font-size:10px;color:#86868b}
-
-/* Interactive ZeroCode wordmark */
-.particle-feature{padding:34px 0 52px;border-bottom:1px solid #f0f0f2}
-.particle-wrap{display:grid;grid-template-columns:minmax(210px,.72fr) minmax(0,1.28fr);align-items:center;gap:34px}
-.particle-copy .eyebrow{margin-bottom:10px}
-.particle-copy h2{font-size:clamp(25px,3.2vw,36px);line-height:1.08;letter-spacing:-.06em;margin:0 0 10px}
-.particle-copy p:last-child{font-size:13px;color:#6e6e73;line-height:1.7;margin:0;max-width:360px}
-.particle-surface{min-width:0;padding:8px 18px 12px;border-radius:18px;background:#f5f5f7}
-#particle-field{display:block;width:100%;height:142px;touch-action:pan-y;cursor:crosshair}
-.particle-hint{display:block;text-align:right;color:#86868b;font:9px var(--mono);letter-spacing:.09em}
-@media(max-width:650px){.particle-feature{padding:26px 0 36px}.particle-wrap{grid-template-columns:1fr;gap:16px}.particle-copy h2{font-size:28px}#particle-field{height:112px}.particle-surface{padding:8px 10px 10px}}
 
 footer{padding:25px 0;background:#f5f5f7;color:#6e6e73;font-size:11px}.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.foot a{color:#424245}.foot a:hover{color:var(--blue)}
 @media(max-width:850px){.hero-grid{grid-template-columns:minmax(0,1fr) 220px;gap:25px}.section-top{grid-template-columns:115px 1fr;gap:20px}.edition-list article{grid-template-columns:115px 1fr;gap:9px 18px}.edition-list article a{grid-column:2}}
@@ -57,21 +50,9 @@ footer{padding:25px 0;background:#f5f5f7;color:#6e6e73;font-size:11px}.foot{disp
 <a class="skip-link" href="#main">Aller au contenu</a>
 <header><div class="wrap head"><a class="brand" href="/" aria-label="ZeroCode, accueil"><span class="brand-mark">Z.</span><span class="brand-word">Zero<span>Code</span></span></a><nav aria-label="Navigation principale"><a href="#desktop">Desktop</a><a href="#terminal">Terminal</a><a href="#android">Android</a><a href="#mobile">Web</a><a class="nav-cta" href="https://github.com/hackerboy-223/zerocode/releases/latest" target="_blank" rel="noopener noreferrer">Toutes les releases ↗</a></nav></div></header>
 <main id="main">
-<section class="hero"><div class="wrap hero-grid"><div class="hero-copy-column"><p class="eyebrow">ZeroCode / Centre de téléchargement / Version stable</p><h1>ZeroCode.<br><span>Prêt à installer.</span></h1><p class="hero-copy">Retrouve les distributions officielles de ZeroCode, les commandes d’installation et les notes de version. Sélectionne ta plateforme pour accéder au paquet adapté à ton environnement.</p><div class="hero-actions"><a class="btn btn-primary" href="#desktop">Voir les téléchargements</a><a class="btn btn-secondary" href="https://github.com/hackerboy-223/zerocode/releases/latest" target="_blank" rel="noopener noreferrer">Consulter les versions GitHub</a></div><div class="hero-meta"><span>WINDOWS</span><span>macOS</span><span>LINUX</span><span>WEB</span></div></div><aside class="release-note"><p class="release-kicker">DERNIÈRE VERSION STABLE</p><p class="release-version">1.0.0</p><p>Publication officielle · 22 novembre 2026<br>Paquets Desktop et moteur Python.</p><a href="https://github.com/hackerboy-223/zerocode/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer">Notes et fichiers de la version ↗</a></aside></div></section>
+<section class="hero"><div class="wrap hero-grid"><div class="hero-copy-column"><p class="eyebrow">ZeroCode / Centre de téléchargement / Version stable</p><h1><span class="hero-particle-word"><span class="hero-particle-text">ZeroCode.</span><canvas class="hero-particle-canvas" aria-hidden="true"></canvas></span><br><span>Prêt à installer.</span></h1><p class="hero-copy">Retrouve les distributions officielles de ZeroCode, les commandes d’installation et les notes de version. Sélectionne ta plateforme pour accéder au paquet adapté à ton environnement.</p><div class="hero-actions"><a class="btn btn-primary" href="#desktop">Voir les téléchargements</a><a class="btn btn-secondary" href="https://github.com/hackerboy-223/zerocode/releases/latest" target="_blank" rel="noopener noreferrer">Consulter les versions GitHub</a></div><div class="hero-meta"><span>WINDOWS</span><span>macOS</span><span>LINUX</span><span>WEB</span></div></div><aside class="release-note"><p class="release-kicker">DERNIÈRE VERSION STABLE</p><p class="release-version">1.0.0</p><p>Publication officielle · 22 novembre 2026<br>Paquets Desktop et moteur Python.</p><a href="https://github.com/hackerboy-223/zerocode/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer">Notes et fichiers de la version ↗</a></aside></div></section>
 
-<section class="particle-feature" aria-labelledby="particle-title">
- <div class="wrap particle-wrap">
-  <div class="particle-copy">
-   <p class="eyebrow">INTERACTION / TOUCH</p>
-   <h2 id="particle-title">ZeroCode prend forme.</h2>
-   <p>Fais glisser ton doigt ou ta souris sur les points. Ils s’écartent au contact, puis se rassemblent pour reformer le nom.</p>
-  </div>
-  <div class="particle-surface">
-   <canvas id="particle-field" aria-label="ZeroCode formé de particules interactives">ZEROCODE</canvas>
-   <span class="particle-hint">TOUCHE / GLISSE POUR DISPERSER</span>
-  </div>
- </div>
-</section>
+
 
 <div class="trustbar"><div class="wrap trust-inner"><span><strong>Développé par H@CKERBOY</strong></span><span>Distribution via GitHub Releases</span><span>Intégrité vérifiable · SHA-256</span></div></div>
 <section class="block" id="android"><div class="wrap"><div class="section-top"><div class="section-no">02 / ANDROID</div><div><h2>ZeroCode, dans ta poche.</h2><p>Installe la dernière bêta Android directement depuis la publication officielle GitHub. Le lien reste identique et pointe vers le dernier APK publié avec succès.</p></div></div><div class="android-panel"><div class="android-copy"><p class="android-label">ANDROID · VERSION BÊTA</p><h3>Essayer ZeroCode sur Android.</h3><p>APK Android · Build bêta continue · Publication GitHub officielle. Autorise l’installation depuis cette source si Android te le demande.</p></div><div class="android-action"><a class="btn btn-primary" href="https://github.com/hackerboy-223/zerocode/releases/download/android-beta/app-debug.apk" download>Télécharger l’APK ↓</a><small>Dernière build bêta disponible</small></div></div></div></section>
@@ -99,67 +80,92 @@ document.querySelectorAll('[data-command]').forEach(btn=>btn.addEventListener('c
 document.getElementById('copy-command').addEventListener('click',async()=>{const button=document.getElementById('copy-command'),text=document.getElementById('install-command').textContent;try{await navigator.clipboard.writeText(text);button.textContent='Copié ✓';}catch{button.textContent='Copie indisponible';}setTimeout(()=>button.textContent='Copier la commande',1600);});
 
 
-/* Interactive particle wordmark: pointer + touch, with restrained motion. */
+
+/* Particle typography is the hero wordmark itself, not a separate demo block. */
 (()=>{
- const canvas=document.getElementById('particle-field');
- if(!canvas)return;
+ const word=document.querySelector('.hero-particle-word');
+ const text=word?.querySelector('.hero-particle-text');
+ const canvas=word?.querySelector('.hero-particle-canvas');
+ if(!word||!text||!canvas)return;
  const ctx=canvas.getContext('2d');
  if(!ctx)return;
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- const particles=[];
+ const points=[];
  let width=0,height=0,dpr=1,pointer=null,pointerDown=false,raf=0;
- const resize=()=>{
-  const rect=canvas.getBoundingClientRect();
+ const renderStatic=()=>{
+  ctx.clearRect(0,0,width,height);
+  for(const p of points){ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='#1d1d1f';ctx.fill();}
+ };
+ const rebuild=()=>{
+  const rect=word.getBoundingClientRect();
   width=Math.max(1,rect.width);height=Math.max(1,rect.height);
   dpr=Math.min(window.devicePixelRatio||1,2);
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  const off=document.createElement('canvas');
-  off.width=Math.round(width);off.height=Math.round(height);
-  const mask=off.getContext('2d',{willReadFrequently:true});
-  if(!mask)return;
-  const fontSize=Math.min(106,width/5.7,height*.76);
-  mask.clearRect(0,0,off.width,off.height);
-  mask.fillStyle='#000';mask.textAlign='center';mask.textBaseline='middle';
-  mask.font='700 '+fontSize+'px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
-  mask.fillText('ZEROCODE',width/2,height/2+2);
-  const pixels=mask.getImageData(0,0,off.width,off.height).data;
-  const step=width<520?4.5:5;
-  particles.length=0;
-  for(let y=2;y<height-2;y+=step)for(let x=2;x<width-2;x+=step){
-   if(pixels[(Math.floor(y)*off.width+Math.floor(x))*4+3]>80)particles.push({x,y,tx:x,ty:y,vx:0,vy:0});
-  }
-  paint();
- };
- const paint=()=>{
-  ctx.clearRect(0,0,width,height);
-  for(const p of particles){ctx.beginPath();ctx.arc(p.x,p.y,1.35,0,Math.PI*2);ctx.fillStyle='#1769c2';ctx.fill();}
- };
- const frame=()=>{
-  raf=0;let moving=false;ctx.clearRect(0,0,width,height);
-  for(const p of particles){
-   if(pointer){
-    const dx=p.x-pointer.x,dy=p.y-pointer.y,distance=Math.hypot(dx,dy)||.001,radius=58;
-    if(distance<radius){const force=(radius-distance)/radius*3.6;p.vx+=dx/distance*force;p.vy+=dy/distance*force;}
+  const mask=document.createElement('canvas');
+  mask.width=Math.max(1,Math.ceil(width));mask.height=Math.max(1,Math.ceil(height));
+  const m=mask.getContext('2d',{willReadFrequently:true});
+  if(!m)return;
+  const style=getComputedStyle(text);
+  m.clearRect(0,0,mask.width,mask.height);
+  m.fillStyle='#000';m.textAlign='center';m.textBaseline='middle';
+  m.font=style.font;
+  if('letterSpacing'in m)m.letterSpacing=style.letterSpacing;
+  m.fillText(text.textContent.trim(),width/2,height/2);
+  const pixels=m.getImageData(0,0,mask.width,mask.height).data;
+  const step=width<460?3.8:4.4;
+  points.length=0;
+  for(let y=1;y<height-1;y+=step){
+   for(let x=1;x<width-1;x+=step){
+    if(pixels[(Math.floor(y)*mask.width+Math.floor(x))*4+3]>90){
+     points.push({x,y,tx:x,ty:y,vx:0,vy:0,r:width<460?1.05:1.2});
+    }
    }
-   p.vx+=(p.tx-p.x)*.052;p.vy+=(p.ty-p.y)*.052;p.vx*=.84;p.vy*=.84;p.x+=p.vx;p.y+=p.vy;
-   if(Math.abs(p.tx-p.x)>.18||Math.abs(p.ty-p.y)>.18||Math.abs(p.vx)+Math.abs(p.vy)>.12)moving=true;
-   ctx.beginPath();ctx.arc(p.x,p.y,1.35,0,Math.PI*2);ctx.fillStyle='#1769c2';ctx.fill();
   }
-  if(pointer||moving)raf=requestAnimationFrame(frame);
+  renderStatic();
  };
- const wake=()=>{if(!reduced&&!raf)raf=requestAnimationFrame(frame);};
- const updatePointer=event=>{const rect=canvas.getBoundingClientRect();pointer={x:event.clientX-rect.left,y:event.clientY-rect.top};wake();};
- canvas.addEventListener('pointerdown',event=>{if(event.pointerType==='touch'||event.pointerType==='pen'){pointerDown=true;updatePointer(event);}});
- canvas.addEventListener('pointermove',event=>{if(event.pointerType==='mouse'||pointerDown)updatePointer(event);});
+ const animate=()=>{
+  raf=0;
+  let moving=false;
+  ctx.clearRect(0,0,width,height);
+  for(const p of points){
+   if(pointer){
+    const dx=p.x-pointer.x,dy=p.y-pointer.y,d=Math.hypot(dx,dy)||.001,radius=62;
+    if(d<radius){
+     const force=(radius-d)/radius*4.1;
+     p.vx+=dx/d*force;p.vy+=dy/d*force;
+    }
+   }
+   p.vx+=(p.tx-p.x)*.058;p.vy+=(p.ty-p.y)*.058;
+   p.vx*=.82;p.vy*=.82;p.x+=p.vx;p.y+=p.vy;
+   if(Math.abs(p.tx-p.x)>.16||Math.abs(p.ty-p.y)>.16||Math.abs(p.vx)+Math.abs(p.vy)>.11)moving=true;
+   ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+   ctx.fillStyle=pointer?'#1d1d1f':'#1d1d1f';
+   ctx.fill();
+  }
+  if(pointer||moving)raf=requestAnimationFrame(animate);
+ };
+ const wake=()=>{if(!reduced&&!raf)raf=requestAnimationFrame(animate);};
+ const move=event=>{
+  const rect=canvas.getBoundingClientRect();
+  pointer={x:event.clientX-rect.left,y:event.clientY-rect.top};
+  wake();
+ };
+ canvas.addEventListener('pointerdown',event=>{
+  if(event.pointerType!=='mouse'){pointerDown=true;move(event);}
+ });
+ canvas.addEventListener('pointermove',event=>{
+  if(event.pointerType==='mouse'||pointerDown)move(event);
+ });
  const release=()=>{pointerDown=false;pointer=null;wake();};
- canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
+ canvas.addEventListener('pointerup',release);
+ canvas.addEventListener('pointercancel',release);
  canvas.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse')release();});
- if('ResizeObserver'in window)new ResizeObserver(resize).observe(canvas);else window.addEventListener('resize',resize,{passive:true});
- resize();
+ if('ResizeObserver'in window)new ResizeObserver(rebuild).observe(word);
+ else window.addEventListener('resize',rebuild,{passive:true});
+ rebuild();
 })();
-
-
+ 
 /* GSAP: reveals courts, sans effets de cartes standardisés */
 window.addEventListener('DOMContentLoaded',()=>{
  if(!window.gsap||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
