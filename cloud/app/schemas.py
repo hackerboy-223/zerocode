@@ -99,6 +99,7 @@ class ChatRequest(BaseModel):
     stream: bool = False
     temperature: float | None = Field(default=0.2, ge=0, le=2)
     max_tokens: int = Field(default=8192, ge=1, le=32768)
+    reasoning_effort: Literal["low", "medium", "high"] | None = None
 
     @field_validator("messages")
     @classmethod
