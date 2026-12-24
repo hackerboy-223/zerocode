@@ -2977,3 +2977,11 @@ button>svg{flex:0 0 auto}
     padding: 9px 12px !important;
   }
 }
+
+
+/* Keep the guest-session notice off the compact mobile workspace. */
+@media (max-width: 760px) {
+  .main-area > .guest-session-banner {
+    display: none !important;
+  }
+}
