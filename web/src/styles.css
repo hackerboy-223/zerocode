@@ -2683,3 +2683,247 @@ button>svg{flex:0 0 auto}
   .guest-session-copy { flex-basis: calc(100% - 6px); }
   .guest-session-banner > button { width: 100%; max-width: none; }
 }
+
+
+/* Mobile-first layout correction — authoritative overrides after legacy breakpoints. */
+@media (max-width: 760px) {
+  html, body, #root {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .app-shell {
+    display: flex !important;
+    flex-direction: row !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .main-area {
+    display: flex !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    min-width: 0 !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    padding-top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+    overflow: hidden !important;
+  }
+  .topbar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: calc(64px + env(safe-area-inset-top, 0px)) !important;
+    min-height: calc(64px + env(safe-area-inset-top, 0px)) !important;
+    padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px !important;
+    border-bottom: 1px solid #ffffff16 !important;
+    background: #08090b !important;
+    backdrop-filter: none !important;
+  }
+  .topbar .top-left {
+    display: flex !important;
+    flex: 0 0 44px !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+  }
+  .topbar .menu-toggle {
+    display: grid !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    place-items: center !important;
+    border: 1px solid #ffffff1c !important;
+    border-radius: 12px !important;
+    background: #17191d !important;
+    color: #f4f4f5 !important;
+  }
+  .topbar .top-left .breadcrumb,
+  .topbar .top-left .crumb-sep,
+  .topbar .top-left .crumb-current { display: none !important; }
+  .topbar .top-actions {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 44px !important;
+    gap: 8px !important;
+    justify-content: flex-end !important;
+  }
+  .topbar .top-actions > .login-link,
+  .topbar .top-actions > .pwa-install,
+  .topbar .top-actions > .guest-chip,
+  .topbar .top-actions > .export-picker,
+  .topbar .top-actions > .chat-metrics,
+  .topbar .top-actions > .header-help-action,
+  .topbar .top-actions > .header-settings-action { display: none !important; }
+  .topbar .top-actions .model-picker {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: min(190px, calc(100vw - 124px)) !important;
+  }
+  .topbar .top-actions .model-chip {
+    display: flex !important;
+    width: 100% !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    padding: 0 12px !important;
+    border-radius: 12px !important;
+    background: #17191d !important;
+    color: #f0f1f3 !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+  .topbar .top-actions .model-brand,
+  .topbar .top-actions .model-indicator { display: none !important; }
+  .topbar .top-actions > .header-overflow {
+    display: block !important;
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    height: 42px !important;
+  }
+  .topbar .header-overflow-trigger {
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    border-radius: 12px !important;
+    background: #17191d !important;
+    color: #f4f4f5 !important;
+  }
+  .main-area > .guest-session-banner {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 4px 10px !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 9px 13px !important;
+    background: #141619 !important;
+  }
+  .guest-session-icon { display: none !important; }
+  .guest-session-copy { min-width: 0 !important; gap: 3px !important; }
+  .guest-session-copy b { font-size: 11px !important; line-height: 1.3 !important; }
+  .guest-session-copy span { font-size: 10px !important; line-height: 1.35 !important; }
+  .guest-session-banner > button {
+    width: auto !important;
+    max-width: 118px !important;
+    min-height: 36px !important;
+    padding: 0 9px !important;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+  }
+  .chat-stage, .agent-stage {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 0 158px !important;
+    overflow-x: hidden !important;
+    overscroll-behavior-y: contain !important;
+  }
+  .welcome-chat {
+    align-self: flex-start !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 25px 16px 24px !important;
+    text-align: left !important;
+  }
+  .welcome-chat .welcome-symbol { width: 38px !important; height: 38px !important; margin-bottom: 13px !important; }
+  .welcome-chat h1 {
+    margin: 10px 0 9px !important;
+    font-size: clamp(31px, 9vw, 40px) !important;
+    line-height: 1.08 !important;
+    letter-spacing: -1.5px !important;
+  }
+  .welcome-chat > p { max-width: 100% !important; margin: 0 !important; font-size: 13px !important; line-height: 1.55 !important; }
+  .quick-actions-inline {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    gap: 8px !important;
+    margin-top: 18px !important;
+  }
+  .quick-actions-inline button {
+    display: grid !important;
+    grid-template-columns: 34px minmax(0, 1fr) 16px !important;
+    min-width: 0 !important;
+    min-height: 58px !important;
+    padding: 9px 10px !important;
+    border-radius: 10px !important;
+  }
+  .quick-action-icon { width: 32px !important; height: 32px !important; }
+  .quick-action-copy b { font-size: 11px !important; }
+  .quick-action-copy small { font-size: 10px !important; line-height: 1.35 !important; }
+  .welcome-chat .welcome-foot { margin-top: 14px !important; }
+  .welcome-chat .lupus-cta { width: 100% !important; min-height: 44px !important; }
+  .conversation-virtual, .virtual-item { width: 100% !important; min-width: 0 !important; }
+  .virtual-item { padding-left: 12px !important; padding-right: 12px !important; }
+  .message { gap: 0 !important; margin-bottom: 20px !important; }
+  .message.user .message-stack { width: min(88%, 680px) !important; }
+  .message-content { font-size: 14px !important; line-height: 1.65 !important; overflow-wrap: anywhere !important; }
+  .composer-wrap, .agent-composer-wrap {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 35 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    margin: 0 !important;
+    padding: 8px 10px max(10px, env(safe-area-inset-bottom, 0px)) !important;
+    background: linear-gradient(180deg, #0000 0%, #000 16%, #000 100%) !important;
+  }
+  .composer, .agent-composer {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 7px 9px 6px !important;
+    border-radius: 15px !important;
+    background: #202226 !important;
+    border: 1px solid #ffffff24 !important;
+    box-shadow: 0 8px 28px #0008 !important;
+  }
+  .composer > textarea {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 38px !important;
+    max-height: 120px !important;
+    padding: 5px 3px !important;
+    font-size: 16px !important;
+    line-height: 1.4 !important;
+  }
+  .composer-bottom { display: flex !important; align-items: center !important; gap: 7px !important; }
+  .composer .composer-tools { order: 1 !important; flex: 0 0 42px !important; margin: 0 !important; }
+  .composer .composer-tools-trigger { width: 42px !important; height: 42px !important; min-width: 42px !important; min-height: 42px !important; }
+  .composer .send-btn { order: 2 !important; flex: 0 0 42px !important; width: 42px !important; height: 42px !important; min-width: 42px !important; min-height: 42px !important; margin-left: auto !important; }
+  .composer-hint { display: none !important; }
+  .composer-note { padding: 6px 3px 0 !important; font-size: 9px !important; line-height: 1.3 !important; color: #aeb4be !important; text-align: center !important; }
+  .agent-layout { display: block !important; width: 100% !important; min-width: 0 !important; padding: 12px 14px 24px !important; }
+  .agent-welcome { width: 100% !important; padding: 18px 0 22px !important; }
+  .agent-welcome h1 { font-size: clamp(38px, 11vw, 48px) !important; }
+  .agent-prompts { display: grid !important; grid-template-columns: 1fr !important; gap: 8px !important; }
+  .agent-prompts button { min-height: 54px !important; }
+  .agent-rail { display: none !important; }
+  .agent-conversation { padding: 18px 0 28px !important; }
+}
+@media (max-width: 390px) {
+  .guest-session-banner { grid-template-columns: minmax(0, 1fr) !important; }
+  .guest-session-banner > button { justify-self: start !important; max-width: none !important; }
+  .welcome-chat { padding-left: 13px !important; padding-right: 13px !important; }
+  .topbar .top-actions { gap: 5px !important; }
+  .topbar .top-actions .model-picker { max-width: calc(100vw - 112px) !important; }
+  .virtual-item { padding-left: 9px !important; padding-right: 9px !important; }
+}
