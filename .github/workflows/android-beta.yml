@@ -88,6 +88,7 @@ jobs:
               --notes "Dernière version bêta Android de ZeroCode. Cette publication est mise à jour automatiquement à chaque build réussi."
           fi
           gh release upload android-beta \
+            "web/android/app/build/outputs/apk/debug/app-debug.apk" \
             "ZeroCode-Android-Beta.apk" \
             --clobber \
             --repo "$GITHUB_REPOSITORY"
