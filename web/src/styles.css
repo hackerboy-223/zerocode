@@ -2927,3 +2927,53 @@ button>svg{flex:0 0 auto}
   .topbar .top-actions .model-picker { max-width: calc(100vw - 112px) !important; }
   .virtual-item { padding-left: 9px !important; padding-right: 9px !important; }
 }
+
+
+/* Guest banner: prevent mobile text clipping and overlap with the chat stage. */
+@media (max-width: 760px) {
+  .main-area > .guest-session-banner {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    box-sizing: border-box !important;
+    padding: 14px 16px !important;
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+  }
+
+  .main-area > .guest-session-banner .guest-session-copy {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: none !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+    overflow: visible !important;
+  }
+
+  .main-area > .guest-session-banner .guest-session-copy span {
+    display: block !important;
+    width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    line-height: 1.45 !important;
+  }
+
+  .main-area > .guest-session-banner > button {
+    display: inline-flex !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    min-height: 46px !important;
+    justify-self: stretch !important;
+    white-space: normal !important;
+    line-height: 1.35 !important;
+    padding: 9px 12px !important;
+  }
+}
