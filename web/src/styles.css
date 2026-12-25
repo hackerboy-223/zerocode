@@ -3096,3 +3096,19 @@ button>svg{flex:0 0 auto}
   .thinking > span:not(.thinking-label) { animation: none; opacity: .8; }
   .thinking-mode-chip { transition: none; }
 }
+
+
+/* LUPUS mission history */
+.agent-history{max-height:min(42vh,420px);padding:4px 2px 8px;overflow-y:auto}
+.agent-mission-row{display:flex;align-items:center;gap:3px;min-width:0;border:1px solid transparent;border-radius:8px;transition:background .18s,border-color .18s}
+.agent-mission-row:hover,.agent-mission-row.selected{background:#ffffff09;border-color:#ffffff10}
+.agent-mission-open{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:9px 7px;border:0;background:transparent;color:#aeb4c0;text-align:left}
+.agent-mission-open>svg{flex:0 0 auto;color:#aaa}
+.agent-mission-open>span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.agent-mission-open b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:600;color:#d1d4da}
+.agent-mission-open small{font-size:9px;color:#858b96}
+.agent-mission-row.selected .agent-mission-open b{color:#fff}
+.agent-mission-delete{width:27px;height:27px;flex:0 0 auto;display:grid;place-items:center;margin-right:4px;border:0;border-radius:6px;background:transparent;color:#777e89;opacity:0;transition:opacity .16s,background .16s,color .16s}
+.agent-mission-row:hover .agent-mission-delete,.agent-mission-row:focus-within .agent-mission-delete{opacity:1}
+.agent-mission-delete:hover{background:#ffffff12;color:#f2a0a0}
+@media(hover:none){.agent-mission-delete{opacity:1}}
