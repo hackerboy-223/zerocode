@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Particle = {
   x: number;
@@ -12,6 +12,7 @@ type Particle = {
 
 export default function ParticleWordmark() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [canvasReady, setCanvasReady] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -37,17 +38,17 @@ export default function ParticleWordmark() {
       mask.clearRect(0, 0, width, height);
       mask.textAlign = "center";
       mask.textBaseline = "middle";
-      mask.font = `800 ${Math.min(82, width * 0.135)}px Manrope, DM Sans, system-ui, sans-serif`;
+      mask.font = `800 ${Math.min(88, width * 0.14)}px Manrope, DM Sans, system-ui, sans-serif`;
       mask.fillStyle = "#fff";
-      mask.fillText("ZeroCode", width / 2, height / 2 + 1);
+      mask.fillText("ZeroCode", width / 2, height / 2 + 1, width - 18);
 
       const pixels = mask.getImageData(0, 0, offscreen.width, offscreen.height).data;
       const next: Particle[] = [];
-      const step = Math.max(3, Math.round(3.6 * pixelRatio));
+      const step = Math.max(2, Math.round(2.8 * pixelRatio));
       for (let y = 0; y < offscreen.height; y += step) {
         for (let x = 0; x < offscreen.width; x += step) {
           const alpha = pixels[(y * offscreen.width + x) * 4 + 3];
-          if (alpha > 110 && Math.random() > 0.12) {
+          if (alpha > 80) {
             const px = x / pixelRatio;
             const py = y / pixelRatio;
             const angle = Math.random() * Math.PI * 2;
@@ -56,7 +57,7 @@ export default function ParticleWordmark() {
               y: py,
               angle,
               distance: 18 + Math.random() * 112,
-              radius: 0.65 + Math.random() * 1.15,
+              radius: 0.82 + Math.random() * 1.2,
               hue: [204, 213, 190, 260][Math.floor(Math.random() * 4)],
               phase: Math.random() * Math.PI * 2,
             });
@@ -101,6 +102,7 @@ export default function ParticleWordmark() {
         context.fill();
       }
       context.shadowBlur = 0;
+      setCanvasReady(true);
     };
 
     const animate = (time: number) => {
@@ -139,7 +141,8 @@ export default function ParticleWordmark() {
   }, []);
 
   return (
-    <div className="particle-wordmark" aria-label="ZeroCode">
+    <div className={"particle-wordmark" + (canvasReady ? " is-ready" : "")} aria-label="ZeroCode">
+      <span className="particle-wordmark-fallback" aria-hidden="true">ZeroCode</span>
       <canvas ref={canvasRef} role="img" aria-label="ZeroCode formé de particules bleues et cyan qui se dispersent puis se recomposent." />
       <span className="sr-only">ZeroCode</span>
     </div>
