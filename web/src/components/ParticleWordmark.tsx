@@ -37,7 +37,7 @@ export default function ParticleWordmark() {
       mask.clearRect(0, 0, width, height);
       mask.textAlign = "center";
       mask.textBaseline = "middle";
-      mask.font = "800 82px Manrope, DM Sans, system-ui, sans-serif";
+      mask.font = `800 ${Math.min(82, width * 0.135)}px Manrope, DM Sans, system-ui, sans-serif`;
       mask.fillStyle = "#fff";
       mask.fillText("ZeroCode", width / 2, height / 2 + 1);
 
@@ -84,8 +84,8 @@ export default function ParticleWordmark() {
       const scatter = still ? 0 : cycle < 5.2 ? 0 : cycle < 6.8
         ? Math.pow((cycle - 5.2) / 1.6, 1.7)
         : Math.pow(1 - (cycle - 6.8) / 2.2, 1.7);
-      const centerX = width / 2 - 310;
-      const centerY = height / 2 - 80;
+      const centerX = 0;
+      const centerY = 0;
 
       for (const particle of particles) {
         const drift = still ? 0 : Math.sin(time * 0.00065 + particle.phase) * 1.7;
