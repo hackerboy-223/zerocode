@@ -171,7 +171,7 @@ export default function App(){
  const [register,setRegister]=useState(false); const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
  const [threads,setThreads]=useState<Thread[]>(()=>loadThreadsFor(readAuth()?.user)); const threadsRef=useRef<Thread[]>([]); threadsRef.current=threads;
  const [active,setActive]=useState<string|null>(null); const [draft,setDraft]=useState(""); const [busy,setBusy]=useState(false); const [pendingAttachments,setPendingAttachments]=useState<ChatAttachment[]>([]);
- const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMissions,setLupusMissions]=useState<LupusMission[]>(()=>loadLupusMissions(authRef.current!.user)); const [activeLupusMissionId,setActiveLupusMissionId]=useState<string|null>(()=>loadLupusMissions(authRef.current!.user)[0]?.id||null); const [lupusMessages,setLupusMessages]=useState<Message[]>(()=>loadLupusMissions(authRef.current!.user)[0]?.messages||[]); const [lupusBusy,setLupusBusy]=useState(false); const lupusAbortRef=useRef<AbortController|null>(null); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const approvalResolver=useRef<((result:string)=>void)|null>(null);
+ const [workspace,setWorkspace]=useState<"chat"|"lupus">("chat"); const [lupusMissions,setLupusMissions]=useState<LupusMission[]>(()=>loadLupusMissions(authRef.current!.user)); const [activeLupusMissionId,setActiveLupusMissionId]=useState<string|null>(()=>loadLupusMissions(authRef.current!.user)[0]?.id||null); const [lupusMessages,setLupusMessages]=useState<Message[]>(()=>loadLupusMissions(authRef.current!.user)[0]?.messages||[]); const [lupusBusy,setLupusBusy]=useState(false); const lupusAbortRef=useRef<AbortController|null>(null); const [workspaceHandle,setWorkspaceHandle]=useState<any>(null); const [workspaceName,setWorkspaceName]=useState(""); const [lupusStatus,setLupusStatus]=useState("Prêt pour une mission"); const [pendingWrite,setPendingWrite]=useState<{path:string;content:string;previous:string|null}|null>(null); const lupusHistory=useRef<any[]>([]); const lupusHydratingRef=useRef(false); const approvalResolver=useRef<((result:string)=>void)|null>(null);
  const [mobileNav,setMobileNav]=useState(false); const [settingsOpen,setSettingsOpen]=useState(false); const [headerMenuOpen,setHeaderMenuOpen]=useState(false); const [composerMenuOpen,setComposerMenuOpen]=useState(false); const [notice,setNotice]=useState("");
  const [visibleMessageActionsId,setVisibleMessageActionsId]=useState<string|null>(null); const [messageMenuId,setMessageMenuId]=useState<string|null>(null); const messageLongPressTimerRef=useRef<number|null>(null); const longPressTriggeredRef=useRef(false);
  const [searchOpen,setSearchOpen]=useState(false); const [searchQuery,setSearchQuery]=useState("");
@@ -185,6 +185,7 @@ export default function App(){
  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
  const newThreadActionRef=useRef<()=>void>(()=>{}); const pushedConversationRef=useRef<Map<string,string>>(new Map()); const pushedAttachmentRef=useRef<Map<string,string>>(new Map()); const deletedConversationRef=useRef<Set<string>>(new Set()); const inFlightConversationSyncRef=useRef<Map<string,Promise<void>>>(new Map()); const inFlightAttachmentUploadsRef=useRef<Map<string,Promise<void>>>(new Map()); const pendingCloudAttachmentDeletesRef=useRef<Map<string,Set<string>>>(new Map()); const inFlightThreadSyncRef=useRef<Set<string>>(new Set()); const threadSyncWaitersRef=useRef<Map<string,Array<()=>void>>>(new Map());
  useEffect(()=>{
+  lupusHydratingRef.current=true;
   if(auth.user.role==="guest"){
    setLupusMissions([]);setActiveLupusMissionId(null);setLupusMessages([]);lupusHistory.current=[];
    return;
@@ -196,6 +197,7 @@ export default function App(){
   lupusHistory.current=(saved[0]?.messages||[]).map(message=>({role:message.role,content:message.content}));
  },[auth.user.id,auth.user.email,auth.user.role]);
  useEffect(()=>{
+  if(lupusHydratingRef.current){lupusHydratingRef.current=false;return;}
   if(auth.user.role==="guest"||!activeLupusMissionId)return;
   const existing=lupusMissions.find(item=>item.id===activeLupusMissionId);
   if(!existing)return;
