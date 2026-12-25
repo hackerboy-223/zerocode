@@ -4,6 +4,7 @@ import App from "./App";
 import "./styles.css";
 import "./mobile-viewport.css";
 import "./visual-refinement.css";
+import "./design-reference.css";
 
 /* Keep the app aligned with the visible viewport while the mobile keyboard is open. */
 if (typeof window !== "undefined") {
