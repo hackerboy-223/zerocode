@@ -27,6 +27,7 @@ export default function ParticleWordmark() {
     let pixelRatio = 1;
     let lastFrame = 0;
     let paused = document.hidden;
+    let hasDrawn = false;
 
     const buildParticles = () => {
       const offscreen = document.createElement("canvas");
@@ -102,7 +103,10 @@ export default function ParticleWordmark() {
         context.fill();
       }
       context.shadowBlur = 0;
-      setCanvasReady(true);
+      if (!hasDrawn) {
+        hasDrawn = true;
+        setCanvasReady(true);
+      }
     };
 
     const animate = (time: number) => {
