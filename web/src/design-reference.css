@@ -576,3 +576,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+.message.user .message-body,
+.message.assistant .message-body{
+  width:100%!important;
+  max-width:100%!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.message.user .message-content,
+.message.assistant .message-content{
+  color:#202127!important;
+}
+.chat-stage{justify-content:flex-start!important}
