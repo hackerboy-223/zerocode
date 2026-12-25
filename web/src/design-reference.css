@@ -506,7 +506,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .scrim{position:fixed!important;inset:0!important;z-index:15!important;background:#17182755!important;backdrop-filter:blur(2px)!important}
  .main-area{
   width:100%!important;height:var(--zc-viewport-height,100dvh)!important;max-height:var(--zc-viewport-height,100dvh)!important;
-  min-height:0!important;margin:0!important;border-radius:0!important;padding-top:0!important;
+  min-height:0!important;margin:0!important;border-radius:0!important;padding-top:58px!important;
   background:#f1f2f4!important;
  }
  .topbar{
@@ -528,12 +528,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .topbar .top-actions .model-brand{display:none!important}
  .topbar .top-actions .icon-btn{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important}
  .topbar .crumb-current{max-width:38vw!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
- .guest-session-banner{margin:58px 10px 0!important;padding:9px 10px!important}
+ .guest-session-banner{margin:0 10px 0!important;padding:9px 10px!important}
  .guest-session-copy span{display:none!important}
  .guest-session-banner button{font-size:10px!important}
  .chat-stage,.agent-stage{
   flex:1 1 0!important;min-height:0!important;height:auto!important;
-  padding:74px 13px 150px!important;overflow-x:hidden!important;overflow-y:auto!important;
+  padding:14px 13px 150px!important;overflow-x:hidden!important;overflow-y:auto!important;
   -webkit-overflow-scrolling:touch!important;
  }
  .welcome-chat{width:100%!important;margin:auto!important;padding:10px 0 18px!important}
